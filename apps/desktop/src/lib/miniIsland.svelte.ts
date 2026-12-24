@@ -1,20 +1,26 @@
 import { fileTray } from './fileTray.svelte';
 import { media } from './media.svelte';
+import { preferences } from './preferences.svelte';
 import { activities, type LiveActivity } from './widgets/activities.svelte';
 import { widgetLayout } from './widgets/layout.svelte';
 import { widgetRegistry } from './widgets/registry.svelte';
 
-export type MiniContent =
+/** Something going on that the closed island can show. */
+export type MiniActivity =
   | { kind: 'media' }
   | { kind: 'tray'; count: number }
   | { kind: 'widget'; widgetId: string; activity: LiveActivity };
 
-/** What the closed island shows, one thing at a time: the current track, then files in the
- * tray, then widget activities in the order the widgets have in the island (so the user sets
- * their priority by moving widgets). Hidden widgets show nothing. Null when there is nothing to
- * show, and the mini island then goes into the edge. */
+/** What the closed island shows; the eyes look around and blink. */
+export type MiniContent = MiniActivity | { kind: 'eyes' };
+
+const EYES: MiniContent = { kind: 'eyes' };
+
 class MiniIsland {
-  content = $derived.by((): MiniContent | null => {
+  /** What is going on, one thing at a time: the current track, then files in the tray, then
+   * widget activities in the order the widgets have in the island (so the user sets their
+   * priority by moving widgets). Hidden widgets show nothing. */
+  activity = $derived.by((): MiniActivity | null => {
     if (media.nowPlaying) return { kind: 'media' };
     if (fileTray.files.length) return { kind: 'tray', count: fileTray.files.length };
     for (const entry of widgetLayout(widgetRegistry.widgets)) {
@@ -22,6 +28,13 @@ class MiniIsland {
       if (entry.enabled && activity) return { kind: 'widget', widgetId: entry.id, activity };
     }
     return null;
+  });
+
+  /** The eyes alone, unless the settings let the activity show. Null when there is nothing to
+   * show, and the mini island then goes into the edge. */
+  content = $derived.by((): MiniContent | null => {
+    if (preferences.value.eyesOnly) return EYES;
+    return this.activity ?? (preferences.value.idleEyes ? EYES : null);
   });
 }
 

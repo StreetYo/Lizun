@@ -61,24 +61,23 @@
     peekTimer = setTimeout(() => (peeking = false), preferences.value.autoHideDelayMs);
   }
 
-  const hasActivity = $derived(miniIsland.content !== null);
-
-  /** The closed island is pulled into the top edge (zero height) when it has nothing to show,
-   * unless the idle eyes are on, or when the settings hide it. Pointing at the edge still opens
-   * it, and it then grows straight out of the edge without showing the mini island. */
+  /** The closed island is pulled into the top edge (zero height) when it has nothing to show or
+   * when the settings hide it. Pointing at the edge still opens it, and it then grows straight
+   * out of the edge without showing the mini island. */
   const concealed = $derived.by(() => {
     if (mode !== 'collapsed') return false;
     // Stay in the edge until the setting is known, so "Hidden" never flashes the island.
-    if (!preferences.loaded || (!hasActivity && !preferences.value.idleEyes)) return true;
+    if (!preferences.loaded || !miniIsland.content) return true;
     const visibility = preferences.value.islandVisibility;
     return visibility === 'hidden' || (visibility === 'autoHide' && !peeking);
   });
 
-  // What the mini island announces: files added to the tray, a widget's activity coming up
+  // What brings the mini island out: files added to the tray, a widget's activity coming up
   // and, unless turned off in the settings, a new track, play or pause. A widget updating its
-  // activity (a timer ticking, a count changing) does not bring the island out.
+  // activity (a timer ticking, a count changing) does not. With the eyes alone they come out to
+  // the same things.
   const trayActivity = $derived(fileTray.files.length);
-  const widgetActivity = $derived(miniIsland.content?.kind === 'widget' ? miniIsland.content.widgetId : '');
+  const widgetActivity = $derived(miniIsland.activity?.kind === 'widget' ? miniIsland.activity.widgetId : '');
   const mediaActivity = $derived(
     [media.nowPlaying?.title, media.nowPlaying?.artist, media.nowPlaying?.playing].join('|'),
   );
@@ -425,11 +424,7 @@
   <div class="gap" bind:this={gap}></div>
   <div class="island" bind:this={island}>
     <div class="layer live" class:visible={mode === 'collapsed' && !concealed} bind:this={live.element}>
-      <LiveActivity
-        active={mode === 'collapsed' && !concealed}
-        eyes={preferences.value.idleEyes}
-        bind:width={capsuleWidth}
-      />
+      <LiveActivity active={mode === 'collapsed' && !concealed} bind:width={capsuleWidth} />
     </div>
     <div
       class="layer centered"

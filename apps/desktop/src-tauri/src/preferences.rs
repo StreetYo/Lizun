@@ -81,6 +81,9 @@ pub struct Preferences {
     pub mini_island_shape: MiniIslandShape,
     /// With the pill-shaped mini island, the open island floats below the top edge too.
     pub floating_panel: bool,
+    /// The mini island shows nothing but the eyes, whatever goes on; music, files and widget
+    /// activities are left to the open island.
+    pub eyes_only: bool,
     /// With nothing to show, the mini island stays out with a pair of eyes that look around
     /// and blink, instead of going into the edge.
     pub idle_eyes: bool,
@@ -122,6 +125,7 @@ impl Default for Preferences {
             island_visibility: IslandVisibility::default(),
             mini_island_shape: MiniIslandShape::default(),
             floating_panel: false,
+            eyes_only: true,
             idle_eyes: true,
             auto_hide_delay_ms: 1000,
             show_on_media_change: true,
@@ -212,7 +216,11 @@ fn parse(text: &str) -> (Preferences, Vec<String>) {
     };
     let mut unreadable = Vec::new();
     merge(&mut merged, "", &file, &mut unreadable);
-    let preferences = Preferences::deserialize(&merged).map(Preferences::clamped).unwrap_or_default();
+    let mut preferences = Preferences::deserialize(&merged).map(Preferences::clamped).unwrap_or_default();
+    // Who turned the eyes off before there was `eyesOnly` does not get them back through its default.
+    if file.get("eyesOnly").is_none() && !preferences.idle_eyes {
+        preferences.eyes_only = false;
+    }
     (preferences, unreadable)
 }
 
@@ -336,6 +344,7 @@ mod tests {
             island_visibility: IslandVisibility::Hidden,
             mini_island_shape: MiniIslandShape::Pill,
             floating_panel: true,
+            eyes_only: false,
             idle_eyes: false,
             auto_hide_delay_ms: 1500,
             show_on_media_change: false,
@@ -355,7 +364,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&hidden).unwrap(),
-            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"idleEyes":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"openDelayMs":400,"browserMedia":false,"browserMediaPort":7000,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
+            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"eyesOnly":false,"idleEyes":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"openDelayMs":400,"browserMedia":false,"browserMediaPort":7000,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
         );
     }
 
@@ -394,6 +403,20 @@ mod tests {
             assert_eq!(preferences, Preferences::default());
             assert_eq!(unreadable.len(), 1, "{broken}");
         }
+    }
+
+    #[test]
+    fn eyes_turned_off_earlier_stay_off() {
+        let eyes = |text: &str| {
+            let (preferences, unreadable) = parse(text);
+            assert!(unreadable.is_empty(), "{text}");
+            (preferences.eyes_only, preferences.idle_eyes)
+        };
+        assert_eq!(eyes("{}"), (true, true));
+        assert_eq!(eyes(r#"{"idleEyes":true}"#), (true, true));
+        assert_eq!(eyes(r#"{"idleEyes":false}"#), (false, false));
+        assert_eq!(eyes(r#"{"eyesOnly":true,"idleEyes":false}"#), (true, false));
+        assert_eq!(eyes(r#"{"eyesOnly":false,"idleEyes":true}"#), (false, true));
     }
 
     #[test]

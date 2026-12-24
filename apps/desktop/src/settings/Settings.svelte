@@ -1,8 +1,12 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { prefersReducedMotion } from 'svelte/motion';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { slide } from 'svelte/transition';
   import { disable, enable, isEnabled } from '@tauri-apps/plugin-autostart';
   import { open } from '@tauri-apps/plugin-dialog';
   import ArrowClockwise from 'phosphor-svelte/lib/ArrowClockwise';
+  import CaretDown from 'phosphor-svelte/lib/CaretDown';
   import CircleNotch from 'phosphor-svelte/lib/CircleNotch';
   import CheckCircle from 'phosphor-svelte/lib/CheckCircle';
   import ClipboardText from 'phosphor-svelte/lib/ClipboardText';
@@ -58,6 +62,11 @@
 
   const VISIBILITY: IslandVisibility[] = ['always', 'autoHide', 'hidden'];
   const SHAPES: MiniIslandShape[] = ['notch', 'pill'];
+  /** What the mini island shows. With the eyes alone there is always something to show, so the
+   * second switch goes. */
+  const contentSwitches = $derived<('eyesOnly' | 'idleEyes')[]>(
+    preferences.value.eyesOnly ? ['eyesOnly'] : ['eyesOnly', 'idleEyes'],
+  );
 
   const builtIn = $derived([
     ...BUILT_IN_WIDGETS.map((widget) => ({ id: widget.id, ...builtInTexts(widget.texts) })),
@@ -74,15 +83,36 @@
     'clipboard:write': 'settings.permissions.clipboardWrite',
   };
 
-  /** The window can be opened at a section, for example from the island (see settings.rs). */
-  let section = $state<Section>(known(location.hash.slice(1)) ?? 'general');
+  /** Names the window can also be opened at: a widget whose settings are then unfolded. */
+  const WIDGET_PAGES: Record<string, string> = { calendar: 'builtin:calendar' };
 
-  function known(name: string): Section | undefined {
-    return SECTIONS.find((section) => section === name);
+  let section = $state<Section>('general');
+  /** Widgets whose settings are unfolded in the Widgets section. */
+  const unfolded = new SvelteSet<string>();
+  /** A widget to bring into view as soon as its settings are there. */
+  let sought = $state<string | null>(null);
+  show(location.hash.slice(1));
+
+  /** The window can be opened at a section, for example from the island (see settings.rs). */
+  function show(name: string): void {
+    const widget = WIDGET_PAGES[name];
+    if (widget) {
+      section = 'widgets';
+      unfolded.add(widget);
+      sought = widget;
+    } else {
+      section = SECTIONS.find((section) => section === name) ?? section;
+    }
+  }
+
+  function fold(id: string): void {
+    if (!unfolded.delete(id)) unfolded.add(id);
   }
 
   let launchAtLogin = $state(false);
   let widgets = $state<WidgetManifest[]>([]);
+  /** Whether `widgets` has been read. */
+  let listed = $state(false);
   /** Settings of the built-in widgets, declared in the core in its current language. */
   let builtInSettings = $state<Record<string, SettingSpec[]>>({});
   // Widgets shipped with Lizun are listed with the other built-in ones.
@@ -101,7 +131,7 @@
     void updates.start();
     const stops = [
       widgetLibrary.start(),
-      listen<string>('settings://section', (name) => (section = known(name) ?? section)),
+      listen<string>('settings://section', show),
       // Widgets also update by themselves.
       listen('widgets://changed', () => void listWidgets()),
     ];
@@ -130,7 +160,18 @@
 
   async function listWidgets(): Promise<void> {
     widgets = (await invoke<WidgetManifest[]>('widgets_list')) ?? [];
+    listed = true;
   }
+
+  // The lists above the widget are filled in after the window opens, so wait for them.
+  $effect(() => {
+    if (!sought || section !== 'widgets' || !listed || !builtInSettings[sought]) return;
+    const id = sought;
+    void tick().then(() => {
+      document.getElementById(`widget-${id}`)?.scrollIntoView({ block: 'start' });
+      sought = null;
+    });
+  });
 
   // Opening the library looks for new widgets and versions.
   $effect(() => {
@@ -222,6 +263,7 @@
       | 'browserMedia'
       | 'showOnMediaChange'
       | 'floatingPanel'
+      | 'eyesOnly'
       | 'idleEyes'
       | 'clipboardHistory'
       | 'clipboardLimitEnabled'
@@ -609,15 +651,78 @@
   </svg>
 {/snippet}
 
-{#snippet widgetSettingRows(widget: SettingsOwner)}
-  {#if widget.settings.length}
-    {@const values = widgetSettings.of(widget)}
-    {#each widget.settings as setting (setting.key)}
-      {@render settingRow(widget, setting, values[setting.key])}
-    {/each}
-    <div class="row setting reset">
-      <button class="link" onclick={() => resetWidgetSettings(widget)}>{t('settings.widgets.resetDefaults')}</button>
+<!-- A widget in the list. Its settings, and what an installed one has access to, unfold under it. -->
+{#snippet widgetItem(widget: SettingsOwner & { name: string; description?: string }, installed?: WidgetManifest)}
+  {@const foldable = widget.settings.length > 0 || installed !== undefined}
+  {@const open = foldable && unfolded.has(widget.id)}
+  <div class="item" id="widget-{widget.id}">
+    <div class="item-head">
+      {#if foldable}
+        <button class="row fold" aria-expanded={open} onclick={() => fold(widget.id)}>
+          {@render widgetTitle(widget, installed)}
+          <span class="caret" class:open><CaretDown size={14} weight="bold" /></span>
+        </button>
+      {:else}
+        <div class="row">{@render widgetTitle(widget, installed)}</div>
+      {/if}
+      {#if installed?.source === 'user'}
+        <span class="item-actions">
+          {#if removing === widget.id}
+            <span class="confirm">
+              <button class="link remove" onclick={() => uninstall(installed)}>{t('settings.widgets.remove')}</button>
+              <button class="link" onclick={() => (removing = null)}>{t('settings.widgets.keep')}</button>
+            </span>
+          {:else}
+            <button
+              class="icon-button"
+              title={t('settings.widgets.remove')}
+              aria-label={t('settings.widgets.removeNamed', { name: widget.name })}
+              onclick={() => (removing = widget.id)}
+            >
+              <Trash size={16} />
+            </button>
+          {/if}
+        </span>
+      {/if}
     </div>
+    {#if open}
+      <!-- At once for a widget to scroll to, or there would be too little below it to scroll by. -->
+      <div transition:slide={{ duration: prefersReducedMotion.current || sought === widget.id ? 0 : 180 }}>
+        <div class="sub">
+          {#if installed}
+            <div class="row">
+              <div class="text">
+                <div class="label">{t('settings.widgets.access')}</div>
+                {@render permissionChips(installed)}
+              </div>
+            </div>
+          {/if}
+          {#if widget.settings.length}
+            {@const values = widgetSettings.of(widget)}
+            {#each widget.settings as setting (setting.key)}
+              {@render settingRow(widget, setting, values[setting.key])}
+            {/each}
+            <div class="row reset">
+              <button class="link" onclick={() => resetWidgetSettings(widget)}>{t('settings.widgets.resetDefaults')}</button>
+            </div>
+          {/if}
+        </div>
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet widgetTitle(widget: { id: string; name: string; description?: string }, installed?: WidgetManifest)}
+  <span class="text">
+    <span class="label">
+      {widget.name}{#if installed}&nbsp;<span class="version">{installed.version}</span>{/if}
+    </span>
+    <span class="hint">{widget.description || widget.id}</span>
+  </span>
+  {#if installed}
+    <span class="badge">
+      {installed.source === 'dev' ? t('settings.widgets.development') : installed.author || t('settings.widgets.installed')}
+    </span>
   {/if}
 {/snippet}
 
@@ -650,7 +755,7 @@
 
 {#snippet settingRow(widget: SettingsOwner, setting: SettingSpec, value: SettingValue)}
   {@const id = `setting-${widget.id}-${setting.key}`}
-  <div class="row setting">
+  <div class="row">
     <label class="text" for={id}>
       <span class="label">{setting.label}</span>
       {#if setting.description}<span class="hint">{setting.description}</span>{/if}
@@ -876,37 +981,39 @@
             </span>
           </button>
           {#if option === 'autoHide' && checked}
-            <div class="row delay">
-              <label class="text" for="auto-hide-delay">
-                <span class="label">{t('settings.general.delay')}</span>
-                <span class="hint">{t('settings.general.delayHint', AUTO_HIDE_DELAY_S)}</span>
-              </label>
-              <span class="field">
-                <input
-                  id="auto-hide-delay"
-                  type="number"
-                  min={AUTO_HIDE_DELAY_S.min}
-                  max={AUTO_HIDE_DELAY_S.max}
-                  step="0.1"
-                  value={preferences.value.autoHideDelayMs / 1000}
-                  onchange={(event) => setDelay(event, 'autoHideDelayMs', AUTO_HIDE_DELAY_S)}
-                />
-                <span class="unit">{t('settings.seconds')}</span>
-              </span>
-            </div>
-            <div class="row delay">
-              <div class="text">
-                <div class="label">{t('settings.general.showOnMusic')}</div>
-                <div class="hint">{t('settings.general.showOnMusicHint')}</div>
+            <div class="sub under-option">
+              <div class="row">
+                <label class="text" for="auto-hide-delay">
+                  <span class="label">{t('settings.general.delay')}</span>
+                  <span class="hint">{t('settings.general.delayHint', AUTO_HIDE_DELAY_S)}</span>
+                </label>
+                <span class="field">
+                  <input
+                    id="auto-hide-delay"
+                    type="number"
+                    min={AUTO_HIDE_DELAY_S.min}
+                    max={AUTO_HIDE_DELAY_S.max}
+                    step="0.1"
+                    value={preferences.value.autoHideDelayMs / 1000}
+                    onchange={(event) => setDelay(event, 'autoHideDelayMs', AUTO_HIDE_DELAY_S)}
+                  />
+                  <span class="unit">{t('settings.seconds')}</span>
+                </span>
               </div>
-              <button
-                class="switch"
-                class:on={preferences.value.showOnMediaChange}
-                role="switch"
-                aria-checked={preferences.value.showOnMediaChange}
-                aria-label={t('settings.general.showOnMusic')}
-                onclick={() => toggle('showOnMediaChange')}
-              ><span></span></button>
+              <div class="row">
+                <div class="text">
+                  <div class="label">{t('settings.general.showOnMusic')}</div>
+                  <div class="hint">{t('settings.general.showOnMusicHint')}</div>
+                </div>
+                <button
+                  class="switch"
+                  class:on={preferences.value.showOnMediaChange}
+                  role="switch"
+                  aria-checked={preferences.value.showOnMediaChange}
+                  aria-label={t('settings.general.showOnMusic')}
+                  onclick={() => toggle('showOnMediaChange')}
+                ><span></span></button>
+              </div>
             </div>
           {/if}
         {/each}
@@ -925,40 +1032,44 @@
             </span>
           </button>
           {#if option === 'pill' && checked}
-            <div class="row delay">
-              <div class="text">
-                <div class="label">{t('settings.general.floatingPanel')}</div>
-                <div class="hint">{t('settings.general.floatingPanelHint')}</div>
+            <div class="sub under-option">
+              <div class="row">
+                <div class="text">
+                  <div class="label">{t('settings.general.floatingPanel')}</div>
+                  <div class="hint">{t('settings.general.floatingPanelHint')}</div>
+                </div>
+                <button
+                  class="switch"
+                  class:on={preferences.value.floatingPanel}
+                  role="switch"
+                  aria-checked={preferences.value.floatingPanel}
+                  aria-label={t('settings.general.floatingPanel')}
+                  onclick={() => toggle('floatingPanel')}
+                ><span></span></button>
               </div>
-              <button
-                class="switch"
-                class:on={preferences.value.floatingPanel}
-                role="switch"
-                aria-checked={preferences.value.floatingPanel}
-                aria-label={t('settings.general.floatingPanel')}
-                onclick={() => toggle('floatingPanel')}
-              ><span></span></button>
             </div>
           {/if}
         {/each}
       </div>
 
-      <h2>{t('settings.general.idle')}</h2>
+      <h2>{t('settings.general.content')}</h2>
       <div class="card">
-        <div class="row">
-          <div class="text">
-            <div class="label">{t('settings.general.idleEyes')}</div>
-            <div class="hint">{t('settings.general.idleEyesHint')}</div>
+        {#each contentSwitches as key (key)}
+          <div class="row">
+            <div class="text">
+              <div class="label">{t(`settings.general.${key}`)}</div>
+              <div class="hint">{t(`settings.general.${key}Hint`)}</div>
+            </div>
+            <button
+              class="switch"
+              class:on={preferences.value[key]}
+              role="switch"
+              aria-checked={preferences.value[key]}
+              aria-label={t(`settings.general.${key}`)}
+              onclick={() => toggle(key)}
+            ><span></span></button>
           </div>
-          <button
-            class="switch"
-            class:on={preferences.value.idleEyes}
-            role="switch"
-            aria-checked={preferences.value.idleEyes}
-            aria-label={t('settings.general.idleEyes')}
-            onclick={() => toggle('idleEyes')}
-          ><span></span></button>
-        </div>
+        {/each}
       </div>
 
       <h2>{t('settings.general.opening')}</h2>
@@ -1098,24 +1209,10 @@
       <h2>{t('settings.widgets.builtIn')}</h2>
       <div class="card">
         {#each builtIn as widget (widget.id)}
-          <div class="row">
-            <div class="text">
-              <div class="label">{widget.name}</div>
-              <div class="hint">{widget.description}</div>
-            </div>
-            <span class="badge">{t('settings.widgets.builtIn')}</span>
-          </div>
-          {@render widgetSettingRows({ id: widget.id, settings: builtInSettings[widget.id] ?? [] })}
+          {@render widgetItem({ ...widget, settings: builtInSettings[widget.id] ?? [] })}
         {/each}
         {#each bundledWidgets as widget (widget.id)}
-          <div class="row">
-            <div class="text">
-              <div class="label">{widget.name}</div>
-              <div class="hint">{widget.description}</div>
-            </div>
-            <span class="badge">{t('settings.widgets.builtIn')}</span>
-          </div>
-          {@render widgetSettingRows(widget)}
+          {@render widgetItem(widget)}
         {/each}
       </div>
 
@@ -1123,34 +1220,7 @@
       {#if installedWidgets.length}
         <div class="card">
           {#each installedWidgets as widget (widget.id)}
-            <div class="row">
-              <div class="text">
-                <div class="label">{widget.name} <span class="version">{widget.version}</span></div>
-                <div class="hint">{widget.description || widget.id}</div>
-                {@render permissionChips(widget)}
-              </div>
-              <span class="badge">
-                {widget.source === 'dev' ? t('settings.widgets.development') : widget.author || t('settings.widgets.installed')}
-              </span>
-              {#if widget.source === 'user'}
-                {#if removing === widget.id}
-                  <span class="confirm">
-                    <button class="link remove" onclick={() => uninstall(widget)}>{t('settings.widgets.remove')}</button>
-                    <button class="link" onclick={() => (removing = null)}>{t('settings.widgets.keep')}</button>
-                  </span>
-                {:else}
-                  <button
-                    class="icon-button"
-                    title={t('settings.widgets.remove')}
-                    aria-label={t('settings.widgets.removeNamed', { name: widget.name })}
-                    onclick={() => (removing = widget.id)}
-                  >
-                    <Trash size={16} />
-                  </button>
-                {/if}
-              {/if}
-            </div>
-            {@render widgetSettingRows(widget)}
+            {@render widgetItem(widget, widget)}
           {/each}
         </div>
       {:else}
@@ -1267,28 +1337,30 @@
           ><span></span></button>
         </div>
         {#if preferences.value.browserMedia}
-          <div class="row">
-            <label class="text" for="browser-media-port">
-              <span class="label">{t('settings.media.port')}</span>
-              <span class="hint">{t('settings.media.portHint', PORTS)}</span>
-            </label>
-            <span class="field">
-              <input
-                id="browser-media-port"
-                class="port"
-                type="number"
-                min={PORTS.min}
-                max={PORTS.max}
-                step="1"
-                value={preferences.value.browserMediaPort}
-                onchange={setPort}
-              />
-            </span>
-          </div>
-          <div class="row">
-            <div class="text">
-              <div class="label">{t('settings.media.status')}</div>
-              <div class="hint status {browserMediaState.tone}">{browserMediaState.text}</div>
+          <div class="sub">
+            <div class="row">
+              <label class="text" for="browser-media-port">
+                <span class="label">{t('settings.media.port')}</span>
+                <span class="hint">{t('settings.media.portHint', PORTS)}</span>
+              </label>
+              <span class="field">
+                <input
+                  id="browser-media-port"
+                  class="port"
+                  type="number"
+                  min={PORTS.min}
+                  max={PORTS.max}
+                  step="1"
+                  value={preferences.value.browserMediaPort}
+                  onchange={setPort}
+                />
+              </span>
+            </div>
+            <div class="row">
+              <div class="text">
+                <div class="label">{t('settings.media.status')}</div>
+                <div class="hint status {browserMediaState.tone}">{browserMediaState.text}</div>
+              </div>
             </div>
           </div>
         {/if}
@@ -1387,23 +1459,25 @@
             ><span></span></button>
           </div>
           {#if preferences.value.clipboardLimitEnabled}
-            <div class="row">
-              <label class="text" for="clipboard-limit">
-                <span class="label">{t('settings.clipboard.maxEntries')}</span>
-                <span class="hint">{t('settings.clipboard.maxEntriesHint', CLIPBOARD_LIMIT)}</span>
-              </label>
-              <span class="field">
-                <input
-                  id="clipboard-limit"
-                  class="port"
-                  type="number"
-                  min={CLIPBOARD_LIMIT.min}
-                  max={CLIPBOARD_LIMIT.max}
-                  step="1"
-                  value={preferences.value.clipboardLimit}
-                  onchange={setLimit}
-                />
-              </span>
+            <div class="sub">
+              <div class="row">
+                <label class="text" for="clipboard-limit">
+                  <span class="label">{t('settings.clipboard.maxEntries')}</span>
+                  <span class="hint">{t('settings.clipboard.maxEntriesHint', CLIPBOARD_LIMIT)}</span>
+                </label>
+                <span class="field">
+                  <input
+                    id="clipboard-limit"
+                    class="port"
+                    type="number"
+                    min={CLIPBOARD_LIMIT.min}
+                    max={CLIPBOARD_LIMIT.max}
+                    step="1"
+                    value={preferences.value.clipboardLimit}
+                    onchange={setLimit}
+                  />
+                </span>
+              </div>
             </div>
           {/if}
           <div class="row">
@@ -1691,8 +1765,89 @@
     padding: 13px 16px;
   }
 
-  .row + .row {
+  .row + .row,
+  .sub + .row,
+  .item + .item {
     border-top: 1px solid var(--divider);
+  }
+
+  /* Settings that belong to the row above them: a sunken panel inside the card, in smaller type. */
+  .sub {
+    margin: 0 12px 12px;
+    border: 1px solid var(--divider);
+    border-radius: 10px;
+    background: #141316;
+  }
+
+  /* Lines up with the text of the option, which follows its radio button. */
+  .sub.under-option {
+    margin-left: 50px;
+  }
+
+  .sub .row {
+    padding: 10px 14px;
+  }
+
+  .sub .label {
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .sub .hint {
+    font-size: 12px;
+  }
+
+  .sub :is(.field input, .select, .text-input) {
+    background: var(--card);
+  }
+
+  .item {
+    scroll-margin-top: 12px;
+  }
+
+  .item-head {
+    display: flex;
+    align-items: center;
+  }
+
+  .item-head > .row {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .item-actions {
+    flex: none;
+    padding-right: 12px;
+  }
+
+  .fold {
+    text-align: left;
+  }
+
+  .item-head:has(.fold:hover) {
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .fold:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    border-radius: 12px;
+  }
+
+  .caret {
+    flex: none;
+    display: grid;
+    color: var(--text-secondary);
+    transition: rotate 180ms ease;
+  }
+
+  .caret.open {
+    rotate: 180deg;
+  }
+
+  .fold:hover .caret,
+  .caret.open {
+    color: var(--text);
   }
 
   .text {
@@ -1730,10 +1885,6 @@
   .radio.checked {
     border: 5.5px solid var(--accent);
     background: #fff;
-  }
-
-  .delay {
-    padding-left: 50px;
   }
 
   .field {
@@ -1962,15 +2113,8 @@
     cursor: grabbing;
   }
 
-  /* A widget's own settings, listed under it. */
-  .setting {
-    padding-left: 32px;
-  }
-
-  .setting.reset {
+  .reset {
     justify-content: flex-end;
-    padding-top: 9px;
-    padding-bottom: 9px;
   }
 
   .select,

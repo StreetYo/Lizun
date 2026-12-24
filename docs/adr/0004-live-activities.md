@@ -29,6 +29,10 @@ A widget runs in a sandboxed iframe that lives in the open panel (ADR 0001). The
   hiding a widget hides its activity.
 - **Nothing to show, no mini island.** The pill goes into the top edge, as in the "Hidden" mode,
   and the edge still opens the island.
+- **Off by default** (since December 2026). The mini island shows a pair of eyes and nothing else
+  until "Just the eyes" is turned off in the settings (`eyesOnly`); in "Hide after a delay" mode
+  the eyes still come out when an activity does. Who had turned the eyes off before the setting
+  came keeps the activities.
 - **Kept by the island**, by widget id, while the widget's frame reloads, so the mini island does
   not flicker; a widget sets or clears it when it starts.
 - In "Hide after a delay" mode, an activity coming up brings the mini island out; updates to it

@@ -23,6 +23,7 @@ let mockPreferences: unknown = {
   islandVisibility: 'always',
   miniIslandShape: 'notch',
   floatingPanel: false,
+  eyesOnly: true,
   idleEyes: true,
   autoHideDelayMs: 1000,
   showOnMediaChange: true,

@@ -57,7 +57,7 @@
   const waiting = $derived(showEvents && (!calendar.snapshot.configured || firstLoad));
 
   function openSettings(): void {
-    invoke('settings_open', { section: 'widgets' }).catch((err) => console.warn('settings', err));
+    invoke('settings_open', { section: 'calendar' }).catch((err) => console.warn('settings', err));
   }
 </script>
 

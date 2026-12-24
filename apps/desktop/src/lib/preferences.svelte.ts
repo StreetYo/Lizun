@@ -31,6 +31,8 @@ export interface Preferences {
   miniIslandShape: MiniIslandShape;
   /** With the pill-shaped mini island, the open island floats below the top edge too. */
   floatingPanel: boolean;
+  /** The mini island shows nothing but the eyes, whatever goes on. */
+  eyesOnly: boolean;
   /** With nothing to show, the mini island stays out with eyes that look around and blink. */
   idleEyes: boolean;
   /** How long the mini island stays in "hide after a delay" mode (200–10000 ms). */
@@ -68,6 +70,7 @@ const DEFAULTS: Preferences = {
   islandVisibility: 'always',
   miniIslandShape: 'notch',
   floatingPanel: false,
+  eyesOnly: true,
   idleEyes: true,
   autoHideDelayMs: 1000,
   showOnMediaChange: true,

@@ -17,10 +17,10 @@ them: click **More info**, then **Run anyway**.
 
 ## What works today (Windows)
 
-- Mini island with live activities, a capsule as wide as what it shows: cover, title and
-  equalizer for the current track, files in the tray, and activities of widgets (the To-do
-  widget shows the next task). With nothing to show, a pair of eyes looks around and blinks
-  in it, or, with the eyes turned off, it goes into the top edge.
+- Mini island with a pair of eyes that look around and blink. With "Just the eyes" turned off
+  in Settings > General it shows live activities, a capsule as wide as what is in it: cover,
+  title and equalizer for the current track, files in the tray, and activities of widgets (the
+  To-do widget shows the next task).
 - Hover to open: spring animation with a content blur-in, closes when the cursor leaves.
 - Never steals focus, stays out of Alt+Tab and the taskbar; clicks outside the island go to the
   windows below. The only exception is typing into a widget's text field, after which the

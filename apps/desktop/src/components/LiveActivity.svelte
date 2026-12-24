@@ -38,16 +38,11 @@
   import { fileTray } from '../lib/fileTray.svelte';
   import { CAPSULE_MAX_WIDTH } from '../lib/geometry';
   import { media } from '../lib/media.svelte';
-  import { miniIsland } from '../lib/miniIsland.svelte';
+  import { miniIsland, type MiniContent } from '../lib/miniIsland.svelte';
   import type { ActivityIcon, ActivityPart } from '../lib/widgets/activities.svelte';
 
-  /** Animations pause while the collapsed island is hidden behind the open panel. With `eyes`,
-   * the capsule shows a pair of eyes while there is nothing else to show. */
-  let {
-    active,
-    eyes,
-    width = $bindable(0),
-  }: { active: boolean; eyes: boolean; width?: number } = $props();
+  /** Animations pause while the collapsed island is hidden behind the open panel. */
+  let { active, width = $bindable(0) }: { active: boolean; width?: number } = $props();
 
   const ICONS: Record<ActivityIcon, typeof Alarm> = {
     alarm: Alarm,
@@ -87,7 +82,7 @@
   };
 
   type Shown = {
-    content: NonNullable<typeof miniIsland.content> | { kind: 'eyes' };
+    content: MiniContent;
     nowPlaying: typeof media.nowPlaying;
     artwork: typeof media.artwork;
     tint: typeof media.tint;
@@ -99,7 +94,7 @@
   let shown = $state.raw<Shown | null>(null);
 
   $effect.pre(() => {
-    const content = miniIsland.content ?? (eyes ? { kind: 'eyes' as const } : null);
+    const { content } = miniIsland;
     if (!content) return;
     shown = {
       content,

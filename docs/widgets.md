@@ -413,6 +413,9 @@ Keep the ends meaningful on their own.
 
 How it is shown:
 
+- Only when the user has turned off "Just the eyes" in Settings > General, which is on by
+  default: the mini island then shows nothing but a pair of eyes. `activity.set` succeeds either
+  way, so do not rely on the activity alone for something the user must not miss.
 - The mini island shows one thing at a time: the current track first, then files in the tray,
   then widget activities in the order the widgets have in the island (the first row, then the
   second). The user sets the priority by moving widgets, and a hidden widget shows nothing.
