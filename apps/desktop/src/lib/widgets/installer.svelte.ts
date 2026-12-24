@@ -4,7 +4,10 @@ import { invoke, isTauri } from '../platform';
 import { localized, type WidgetManifest } from './registry.svelte';
 
 /** Where to install a widget from (see src-tauri/src/widget_install.rs). */
-export type InstallSource = { kind: 'github'; url: string } | { kind: 'path'; path: string };
+export type InstallSource =
+  | { kind: 'library'; id: string }
+  | { kind: 'github'; url: string }
+  | { kind: 'path'; path: string };
 
 /** A widget that was downloaded and validated and waits for the user to agree. */
 export interface PendingInstall {
@@ -28,6 +31,8 @@ export class WidgetInstaller {
   pending = $state<PendingInstall | null>(null);
   error = $state<string | null>(null);
   done = $state<string | null>(null);
+  /** The library widget being installed, so its card shows how it goes; null for other sources. */
+  libraryId = $state<string | null>(null);
 
   constructor(private readonly installed: (widgets: WidgetManifest[]) => void) {}
 
@@ -35,6 +40,7 @@ export class WidgetInstaller {
     if (this.busy) return;
     this.cancel();
     this.error = this.done = null;
+    this.libraryId = source.kind === 'library' ? source.id : null;
     this.busy = 'checking';
     try {
       this.pending = await invoke<PendingInstall>('widgets_install_prepare', { source });
@@ -43,6 +49,14 @@ export class WidgetInstaller {
     } finally {
       this.busy = null;
     }
+  }
+
+  /** Installs a widget from the library. Its card shows everything it gets access to, so one
+   * click is enough, unless it would replace a widget from somewhere else: that is asked. */
+  async installListed(id: string): Promise<void> {
+    if (this.busy) return;
+    await this.prepare({ kind: 'library', id });
+    if (this.pending && !this.pending.sourceChanged) await this.confirm();
   }
 
   async choose(kind: 'zip' | 'folder'): Promise<void> {

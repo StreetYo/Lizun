@@ -1,0 +1,812 @@
+{
+  "format": 1,
+  "widgets": [
+    {
+      "repository": "StreetYo/Lizun-anki",
+      "commit": "58406371563e0fa1e64ec83d9a6a963c2fc82489",
+      "picture": "media/w-anki.jpg",
+      "manifest": {
+        "id": "lizun.anki",
+        "name": "Anki",
+        "version": "1.0.0",
+        "author": "Lizun",
+        "description": "Review flash cards in the island: your Anki decks or decks kept in the widget",
+        "entry": "index.html",
+        "width": 340,
+        "permissions": [
+          "storage"
+        ],
+        "network": [
+          "http://127.0.0.1:8765"
+        ],
+        "apps": [
+          {
+            "id": "anki",
+            "name": "Anki",
+            "paths": [
+              "%LOCALAPPDATA%\\Programs\\Anki\\anki.exe",
+              "%PROGRAMFILES%\\Anki\\anki.exe"
+            ]
+          }
+        ],
+        "settings": [
+          {
+            "key": "source",
+            "type": "select",
+            "label": "Cards from",
+            "description": "Anki needs the AnkiConnect add-on and Anki running. Decks in the widget work without Anki but do not sync with AnkiWeb.",
+            "default": "anki",
+            "options": [
+              {
+                "value": "anki",
+                "label": "Anki on this computer"
+              },
+              {
+                "value": "local",
+                "label": "Decks in the widget"
+              }
+            ]
+          },
+          {
+            "key": "textSize",
+            "type": "number",
+            "label": "Card text size",
+            "default": 16,
+            "min": 11,
+            "max": 28,
+            "unit": "px"
+          },
+          {
+            "key": "showIntervals",
+            "type": "toggle",
+            "label": "Show next review time on the buttons",
+            "default": true
+          },
+          {
+            "key": "startAnki",
+            "type": "toggle",
+            "label": "Start Anki in the background",
+            "description": "Anki on this computer only. Lizun starts Anki without a window when it starts, so the cards are ready. The button in the widget opens Anki and puts it back; its shortcut opens it too.",
+            "default": true
+          },
+          {
+            "key": "syncWhenDone",
+            "type": "toggle",
+            "label": "Sync with AnkiWeb after a deck is done",
+            "description": "Anki on this computer only. Anki asks you to sign in to AnkiWeb the first time.",
+            "default": true
+          },
+          {
+            "key": "apiKey",
+            "type": "text",
+            "label": "AnkiConnect API key",
+            "description": "Only if you set apiKey in AnkiConnect's config.",
+            "default": "",
+            "maxLength": 200,
+            "placeholder": "Not set"
+          },
+          {
+            "key": "newPerDay",
+            "type": "number",
+            "label": "New cards a day",
+            "description": "Decks in the widget only, for each deck. Anki uses each deck's own options.",
+            "default": 20,
+            "min": 0,
+            "max": 9999
+          },
+          {
+            "key": "reviewsPerDay",
+            "type": "number",
+            "label": "Reviews a day",
+            "description": "Decks in the widget only, for each deck.",
+            "default": 200,
+            "min": 0,
+            "max": 9999
+          },
+          {
+            "key": "retention",
+            "type": "number",
+            "label": "Desired retention",
+            "description": "Decks in the widget only. Higher means more reviews and fewer forgotten cards.",
+            "default": 90,
+            "min": 70,
+            "max": 99,
+            "unit": "%"
+          }
+        ],
+        "locales": {
+          "ru": {
+            "name": "Anki",
+            "description": "Повторение карточек в острове: ваши колоды Anki или колоды в самом виджете",
+            "settings": {
+              "source": {
+                "label": "Карточки из",
+                "description": "Для Anki нужен аддон AnkiConnect и запущенный Anki. Колоды в виджете работают без Anki, но не синхронизируются с AnkiWeb.",
+                "options": {
+                  "anki": "Anki на этом компьютере",
+                  "local": "Колоды в виджете"
+                }
+              },
+              "textSize": {
+                "label": "Размер текста карточки",
+                "unit": "пкс"
+              },
+              "showIntervals": {
+                "label": "Показывать время следующего повторения на кнопках"
+              },
+              "startAnki": {
+                "label": "Запускать Anki в фоне",
+                "description": "Только для Anki на этом компьютере. Lizun запускает Anki без окна при старте, и карточки сразу готовы. Кнопка в виджете открывает Anki и убирает обратно в фон; ярлык Anki тоже его откроет."
+              },
+              "syncWhenDone": {
+                "label": "Синхронизировать с AnkiWeb, когда колода пройдена",
+                "description": "Только для Anki на этом компьютере. В первый раз Anki попросит войти в AnkiWeb."
+              },
+              "apiKey": {
+                "label": "API-ключ AnkiConnect",
+                "description": "Только если вы задали apiKey в настройках AnkiConnect.",
+                "placeholder": "Не задан"
+              },
+              "newPerDay": {
+                "label": "Новых карточек в день",
+                "description": "Только для колод в виджете, для каждой колоды. Anki берёт настройки самой колоды."
+              },
+              "reviewsPerDay": {
+                "label": "Повторений в день",
+                "description": "Только для колод в виджете, для каждой колоды."
+              },
+              "retention": {
+                "label": "Желаемое запоминание",
+                "description": "Только для колод в виджете. Выше — больше повторений и меньше забытых карточек."
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "repository": "StreetYo/lizun-habits",
+      "commit": "47dd2e36452b59de117f6dd1db5f41c42884d2b1",
+      "picture": "media/w-habits.jpg",
+      "manifest": {
+        "id": "lizun.habits",
+        "name": "Habits",
+        "version": "1.0.0",
+        "author": "Lizun",
+        "description": "Daily habits with a check for today, streaks and the last seven days",
+        "entry": "index.html",
+        "width": 300,
+        "permissions": [
+          "storage",
+          "activity"
+        ],
+        "settings": [
+          {
+            "key": "dayStartHour",
+            "type": "number",
+            "label": "Day starts at",
+            "description": "Checks before this hour still count for the day before, for late nights.",
+            "default": 0,
+            "min": 0,
+            "max": 6,
+            "unit": ":00"
+          },
+          {
+            "key": "showInIsland",
+            "type": "toggle",
+            "label": "Show habits in the closed island",
+            "description": "The next habit left for today and how many are done.",
+            "default": true
+          },
+          {
+            "key": "hideWhenDone",
+            "type": "toggle",
+            "label": "Hide from the closed island when all are done",
+            "description": "Otherwise it shows a check and the best current streak.",
+            "default": true
+          }
+        ],
+        "locales": {
+          "ru": {
+            "name": "Привычки",
+            "description": "Ежедневные привычки: отметка за сегодня, серии и последние семь дней",
+            "settings": {
+              "dayStartHour": {
+                "label": "День начинается в",
+                "description": "Отметки до этого часа засчитываются за предыдущий день, если ложитесь поздно."
+              },
+              "showInIsland": {
+                "label": "Показывать привычки в закрытом острове",
+                "description": "Следующая привычка на сегодня и сколько уже сделано."
+              },
+              "hideWhenDone": {
+                "label": "Скрывать из закрытого острова, когда всё сделано",
+                "description": "Иначе там видны галочка и лучшая текущая серия."
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "repository": "StreetYo/lizun-ip-location",
+      "commit": "5352cfcc5efef9d7e2460fc856129d73551a1936",
+      "picture": "media/w-ip-location.jpg",
+      "manifest": {
+        "id": "lizun.ip-location",
+        "name": "IP location",
+        "version": "1.0.0",
+        "author": "Lizun",
+        "description": "Where the internet sees this computer right now: public IP, country, city and provider, handy for checking a VPN",
+        "entry": "index.html",
+        "width": 300,
+        "permissions": [
+          "storage",
+          "activity",
+          "clipboard:write"
+        ],
+        "network": [
+          "https://ipwho.is",
+          "https://ipapi.co",
+          "https://ipinfo.io",
+          "https://api6.ipify.org"
+        ],
+        "settings": [
+          {
+            "key": "interval",
+            "type": "number",
+            "label": "Check every",
+            "description": "Opening the island also checks when the last check is older than 20 s. With the closed island set to Never, it checks only while the island is open.",
+            "default": 5,
+            "min": 1,
+            "max": 60,
+            "unit": "min"
+          },
+          {
+            "key": "showIpv6",
+            "type": "toggle",
+            "label": "Show the IPv6 address",
+            "description": "When this computer has one.",
+            "default": true
+          },
+          {
+            "key": "island",
+            "type": "select",
+            "label": "Show in the closed island",
+            "description": "The country, city and provider.",
+            "default": "always",
+            "options": [
+              {
+                "value": "always",
+                "label": "Always"
+              },
+              {
+                "value": "change",
+                "label": "For 30 s after a change"
+              },
+              {
+                "value": "never",
+                "label": "Never"
+              }
+            ]
+          }
+        ],
+        "locales": {
+          "ru": {
+            "name": "IP-адрес и место",
+            "description": "Где интернет видит этот компьютер сейчас: внешний IP, страна, город и провайдер, удобно для проверки VPN",
+            "settings": {
+              "interval": {
+                "label": "Проверять каждые",
+                "description": "Открытие острова тоже проверяет, если с последней проверки прошло больше 20 с. Если в закрытом острове ничего не показывать, проверка идёт только при открытом острове.",
+                "unit": "мин"
+              },
+              "showIpv6": {
+                "label": "Показывать адрес IPv6",
+                "description": "Если он есть у этого компьютера."
+              },
+              "island": {
+                "label": "Показывать в закрытом острове",
+                "description": "Страна, город и провайдер.",
+                "options": {
+                  "always": "Всегда",
+                  "change": "30 с после смены",
+                  "never": "Никогда"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "repository": "StreetYo/lizun-lyrics",
+      "commit": "b22abbae5a535123f73aa93669a20b83ab9c3f11",
+      "picture": "media/w-lyrics.jpg",
+      "manifest": {
+        "id": "lizun.lyrics",
+        "name": "Lyrics",
+        "version": "1.0.0",
+        "author": "Lizun",
+        "description": "Lyrics of the song that is playing, line by line in time with it, from LRCLIB",
+        "entry": "index.html",
+        "width": 340,
+        "permissions": [
+          "media:read",
+          "media:control",
+          "storage"
+        ],
+        "network": [
+          "https://lrclib.net"
+        ],
+        "settings": [
+          {
+            "key": "textSize",
+            "type": "number",
+            "label": "Text size",
+            "default": 15,
+            "min": 12,
+            "max": 22,
+            "unit": "px"
+          },
+          {
+            "key": "offset",
+            "type": "number",
+            "label": "Timing offset",
+            "description": "Moves the lines if they come too early or too late. More than 0 shows them earlier.",
+            "default": 0,
+            "min": -3000,
+            "max": 3000,
+            "step": 100,
+            "unit": "ms"
+          },
+          {
+            "key": "align",
+            "type": "select",
+            "label": "Current line",
+            "default": "center",
+            "options": [
+              {
+                "value": "center",
+                "label": "In the middle"
+              },
+              {
+                "value": "top",
+                "label": "Near the top"
+              }
+            ]
+          },
+          {
+            "key": "clickToSeek",
+            "type": "toggle",
+            "label": "Click a line to jump to it",
+            "description": "Works with players that let Lizun move the playback position.",
+            "default": true
+          }
+        ],
+        "locales": {
+          "ru": {
+            "name": "Текст песни",
+            "description": "Текст играющей песни, строка за строкой в такт музыке, из LRCLIB",
+            "settings": {
+              "textSize": {
+                "label": "Размер текста",
+                "unit": "пкс"
+              },
+              "offset": {
+                "label": "Сдвиг по времени",
+                "description": "Сдвигает строки, если они появляются слишком рано или поздно. Больше 0 — раньше.",
+                "unit": "мс"
+              },
+              "align": {
+                "label": "Текущая строка",
+                "options": {
+                  "center": "Посередине",
+                  "top": "Ближе к верху"
+                }
+              },
+              "clickToSeek": {
+                "label": "Переход по щелчку на строку",
+                "description": "Работает с плеерами, которые позволяют Lizun менять позицию воспроизведения."
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "repository": "StreetYo/lizun-notepad",
+      "commit": "cec51bd06aa63f26bc54bbe43ec4c4681057b35b",
+      "picture": "media/w-notepad.jpg",
+      "manifest": {
+        "id": "lizun.notepad",
+        "name": "Notepad",
+        "version": "1.0.0",
+        "author": "Lizun",
+        "description": "A note you can write and edit right in the island",
+        "entry": "index.html",
+        "width": 280,
+        "permissions": [
+          "storage"
+        ],
+        "settings": [
+          {
+            "key": "fontSize",
+            "type": "number",
+            "label": "Text size",
+            "default": 13,
+            "min": 11,
+            "max": 20,
+            "unit": "px"
+          },
+          {
+            "key": "monospace",
+            "type": "toggle",
+            "label": "Monospace font",
+            "description": "Letters of the same width, handy for code and tables.",
+            "default": false
+          },
+          {
+            "key": "spellcheck",
+            "type": "toggle",
+            "label": "Check spelling",
+            "default": false
+          }
+        ],
+        "locales": {
+          "ru": {
+            "name": "Блокнот",
+            "description": "Заметка, которую можно писать и править прямо в острове",
+            "settings": {
+              "fontSize": {
+                "label": "Размер текста",
+                "unit": "пкс"
+              },
+              "monospace": {
+                "label": "Моноширинный шрифт",
+                "description": "Буквы одной ширины, удобно для кода и таблиц."
+              },
+              "spellcheck": {
+                "label": "Проверять орфографию"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "repository": "StreetYo/lizun-pomodoro",
+      "commit": "83f4902c59ad69039263db53ef46f89f34029439",
+      "picture": "media/w-pomodoro.jpg",
+      "manifest": {
+        "id": "lizun.pomodoro",
+        "name": "Pomodoro",
+        "version": "1.0.0",
+        "author": "Lizun",
+        "description": "Focus and break timer with rounds, a chime and today's focus time",
+        "entry": "index.html",
+        "width": 260,
+        "permissions": [
+          "storage",
+          "activity",
+          "media:read",
+          "media:control"
+        ],
+        "settings": [
+          {
+            "key": "focusMinutes",
+            "type": "number",
+            "label": "Focus",
+            "unit": "min",
+            "default": 25,
+            "min": 1,
+            "max": 120
+          },
+          {
+            "key": "shortBreakMinutes",
+            "type": "number",
+            "label": "Short break",
+            "unit": "min",
+            "default": 5,
+            "min": 1,
+            "max": 60
+          },
+          {
+            "key": "longBreakMinutes",
+            "type": "number",
+            "label": "Long break",
+            "unit": "min",
+            "default": 15,
+            "min": 1,
+            "max": 120
+          },
+          {
+            "key": "roundsBeforeLongBreak",
+            "type": "number",
+            "label": "Focus rounds before a long break",
+            "default": 4,
+            "min": 2,
+            "max": 10
+          },
+          {
+            "key": "autoStart",
+            "type": "toggle",
+            "label": "Start the next phase by itself",
+            "description": "Otherwise the timer waits for Start after each focus round and break.",
+            "default": false
+          },
+          {
+            "key": "sound",
+            "type": "toggle",
+            "label": "Chime when a phase ends",
+            "default": true
+          },
+          {
+            "key": "pauseMusic",
+            "type": "toggle",
+            "label": "Pause music on breaks",
+            "description": "Pauses what is playing when a break starts and plays it again when focus starts, if the widget paused it.",
+            "default": false
+          },
+          {
+            "key": "showInIsland",
+            "type": "toggle",
+            "label": "Show the timer in the closed island",
+            "default": true
+          }
+        ],
+        "locales": {
+          "ru": {
+            "name": "Помодоро",
+            "description": "Таймер работы и перерывов с раундами, сигналом и временем фокуса за сегодня",
+            "settings": {
+              "focusMinutes": {
+                "label": "Фокус",
+                "unit": "мин"
+              },
+              "shortBreakMinutes": {
+                "label": "Короткий перерыв",
+                "unit": "мин"
+              },
+              "longBreakMinutes": {
+                "label": "Длинный перерыв",
+                "unit": "мин"
+              },
+              "roundsBeforeLongBreak": {
+                "label": "Раундов фокуса до длинного перерыва"
+              },
+              "autoStart": {
+                "label": "Запускать следующий этап автоматически",
+                "description": "Иначе после каждого раунда и перерыва таймер ждёт кнопки «Старт»."
+              },
+              "sound": {
+                "label": "Сигнал в конце этапа"
+              },
+              "pauseMusic": {
+                "label": "Ставить музыку на паузу в перерывах",
+                "description": "Останавливает музыку, когда начинается перерыв, и включает её снова с началом фокуса, если её остановил виджет."
+              },
+              "showInIsland": {
+                "label": "Показывать таймер в закрытом острове"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "repository": "StreetYo/lizun-system-monitor",
+      "commit": "addf48faa9515a544f5251cf9974c3d03b8ce963",
+      "picture": "media/w-system-monitor.jpg",
+      "manifest": {
+        "id": "lizun.system-monitor",
+        "name": "System monitor",
+        "version": "1.0.0",
+        "author": "Lizun",
+        "description": "CPU, memory, GPU, network, disk and battery at a glance, with temperatures from LibreHardwareMonitor",
+        "entry": "index.html",
+        "width": 320,
+        "permissions": [
+          "system",
+          "activity"
+        ],
+        "network": [
+          "http://localhost:8085"
+        ],
+        "settings": [
+          {
+            "key": "interval",
+            "type": "number",
+            "label": "Refresh every",
+            "default": 2,
+            "min": 1,
+            "max": 10,
+            "unit": "s"
+          },
+          {
+            "key": "temperatures",
+            "type": "toggle",
+            "label": "Temperatures from LibreHardwareMonitor",
+            "description": "Needs LibreHardwareMonitor running with Options > Remote Web Server turned on, on port 8085.",
+            "default": false
+          },
+          {
+            "key": "showInIsland",
+            "type": "toggle",
+            "label": "Show the load in the closed island",
+            "default": false
+          },
+          {
+            "key": "islandMetric",
+            "type": "select",
+            "label": "Main value in the closed island",
+            "default": "cpu",
+            "options": [
+              {
+                "value": "cpu",
+                "label": "CPU"
+              },
+              {
+                "value": "ram",
+                "label": "Memory"
+              },
+              {
+                "value": "gpu",
+                "label": "GPU"
+              },
+              {
+                "value": "network",
+                "label": "Network"
+              }
+            ]
+          }
+        ],
+        "locales": {
+          "ru": {
+            "name": "Монитор системы",
+            "description": "Процессор, память, видеокарта, сеть, диск и батарея одним взглядом, с температурами из LibreHardwareMonitor",
+            "settings": {
+              "interval": {
+                "label": "Обновлять каждые",
+                "unit": "с"
+              },
+              "temperatures": {
+                "label": "Температуры из LibreHardwareMonitor",
+                "description": "Нужен запущенный LibreHardwareMonitor с включённым Options > Remote Web Server на порту 8085."
+              },
+              "showInIsland": {
+                "label": "Показывать нагрузку в закрытом острове"
+              },
+              "islandMetric": {
+                "label": "Главное значение в закрытом острове",
+                "options": {
+                  "cpu": "Процессор",
+                  "ram": "Память",
+                  "gpu": "Видеокарта",
+                  "network": "Сеть"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "repository": "StreetYo/lizun-weather",
+      "commit": "5349f2c30652ed7dc7c7b32f28980dbb4b025816",
+      "picture": "media/w-weather.jpg",
+      "manifest": {
+        "id": "lizun.weather",
+        "name": "Weather",
+        "version": "1.0.0",
+        "author": "Lizun",
+        "description": "The weather now and in the next hours at a place you pick, from Open-Meteo",
+        "entry": "index.html",
+        "width": 300,
+        "permissions": [
+          "storage",
+          "activity"
+        ],
+        "network": [
+          "https://api.open-meteo.com",
+          "https://geocoding-api.open-meteo.com"
+        ],
+        "settings": [
+          {
+            "key": "temperature",
+            "type": "select",
+            "label": "Temperature",
+            "default": "celsius",
+            "options": [
+              {
+                "value": "celsius",
+                "label": "Celsius"
+              },
+              {
+                "value": "fahrenheit",
+                "label": "Fahrenheit"
+              }
+            ]
+          },
+          {
+            "key": "wind",
+            "type": "select",
+            "label": "Wind speed",
+            "default": "kmh",
+            "options": [
+              {
+                "value": "kmh",
+                "label": "km/h"
+              },
+              {
+                "value": "ms",
+                "label": "m/s"
+              },
+              {
+                "value": "mph",
+                "label": "mph"
+              }
+            ]
+          },
+          {
+            "key": "refresh",
+            "type": "number",
+            "label": "Refresh every",
+            "default": 30,
+            "min": 10,
+            "max": 120,
+            "step": 5,
+            "unit": "min"
+          },
+          {
+            "key": "showInIsland",
+            "type": "toggle",
+            "label": "Show the weather in the closed island",
+            "description": "An icon for the sky and the temperature.",
+            "default": true
+          },
+          {
+            "key": "islandCity",
+            "type": "toggle",
+            "label": "Show the city in the closed island",
+            "default": false
+          }
+        ],
+        "locales": {
+          "ru": {
+            "name": "Погода",
+            "description": "Погода сейчас и на ближайшие часы в выбранном месте, по данным Open-Meteo",
+            "settings": {
+              "temperature": {
+                "label": "Температура",
+                "options": {
+                  "celsius": "Цельсий",
+                  "fahrenheit": "Фаренгейт"
+                }
+              },
+              "wind": {
+                "label": "Скорость ветра",
+                "options": {
+                  "kmh": "км/ч",
+                  "ms": "м/с",
+                  "mph": "миль/ч"
+                }
+              },
+              "refresh": {
+                "label": "Обновлять каждые",
+                "unit": "мин"
+              },
+              "showInIsland": {
+                "label": "Показывать погоду в закрытом острове",
+                "description": "Значок неба и температура."
+              },
+              "islandCity": {
+                "label": "Показывать город в закрытом острове"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

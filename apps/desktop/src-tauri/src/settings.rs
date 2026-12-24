@@ -7,9 +7,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 pub const SETTINGS_LABEL: &str = "settings";
+/// Tells the open settings window which section to show.
+const EVENT_SECTION: &str = "settings://section";
 const SIZE_FILE: &str = "settings-window.json";
 /// Logical size of the window the first time it opens, and the smallest it can be made.
 const DEFAULT_SIZE: (f64, f64) = (900.0, 680.0);
@@ -85,15 +87,22 @@ fn remember_size(window: &WebviewWindow) {
     });
 }
 
-/// Shows the settings window, creating it on first use.
-pub fn open(app: &AppHandle) -> tauri::Result<()> {
+/// Shows the settings window, creating it on first use, at `section` (one of the names in
+/// Settings.svelte) or where it was.
+pub fn open(app: &AppHandle, section: Option<&str>) -> tauri::Result<()> {
+    // It goes into the page's address, and the page ignores names it does not know.
+    let section = section.filter(|name| name.chars().all(|c| c.is_ascii_lowercase()));
     if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
+        if let Some(section) = section {
+            window.emit_to(SETTINGS_LABEL, EVENT_SECTION, section)?;
+        }
         window.unminimize()?;
         window.show()?;
         return window.set_focus();
     }
     let size = saved_size(app);
-    let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
+    let page = section.map_or_else(|| "settings.html".to_string(), |section| format!("settings.html#{section}"));
+    let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(page.into()))
         .title(crate::i18n::t("settings.windowTitle"))
         .inner_size(size.width, size.height)
         .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
@@ -122,8 +131,8 @@ pub fn relabel(app: &AppHandle) {
 // Async so the window is built off the main thread: building a WebView inside a synchronous
 // command deadlocks on Windows.
 #[tauri::command]
-pub async fn settings_open(app: AppHandle) -> Result<(), String> {
-    open(&app).map_err(|e| e.to_string())
+pub async fn settings_open(app: AppHandle, section: Option<String>) -> Result<(), String> {
+    open(&app, section.as_deref()).map_err(|e| e.to_string())
 }
 
 #[derive(Serialize)]

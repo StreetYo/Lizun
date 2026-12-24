@@ -26,14 +26,17 @@ them: click **More info**, then **Run anyway**.
   windows below. The only exception is typing into a widget's text field, after which the
   focus goes back to your app.
 - To-do list, written on the widget SDK and shipped with the app.
-- Calendar: the week around today with your events, from the iCal link of a Google, Outlook or
-  iCloud calendar or from an .ics file (Settings > Widgets > Calendar), recurring events included.
+- Calendar with your events, from the iCal link of a Google, Outlook or iCloud calendar or from
+  an .ics file, recurring events included. Settings > Widgets > Calendar has the link and the
+  look: the week around today, a month, a list of what comes next or just today. Events can be
+  turned off, which leaves a plain calendar.
 - Now playing for any app in the Windows media flyout (Spotify, browsers, Telegram, ...), with
   play/pause/next/previous. Browsers that keep their media out of the flyout, such as Yandex
   Browser, show up through the
   [Lizun extension](https://chromewebstore.google.com/detail/lizun/moedhfljmknmcjhaebhghgmdibaajdhi)
   (see [docs/browser-protocol.md](docs/browser-protocol.md)).
-- File tray: drag files from Explorer onto the island, drag them back out into any app.
+- File tray: drag files from Explorer onto the island, drag them back out into any app. Click
+  files, or draw a frame around them, to take several at once.
 - Clipboard history: text, pictures and files you copy, in the island's Clipboard tab; click
   one to copy it again. How long entries stay and how many are kept (or no limit) are set in
   Settings > Clipboard; passwords that apps mark as private are never saved.
@@ -42,9 +45,11 @@ them: click **More info**, then **Run anyway**.
   too; single keys, the main mouse buttons and combinations Windows needs are refused (see
   [ADR 0009](docs/adr/0009-global-shortcuts.md)).
 - Third-party widgets in a sandbox, with a permission manifest and their own settings (see
-  [docs/widgets.md](docs/widgets.md)). Install them in Settings from a GitHub link, a zip
-  archive or a folder: Lizun checks the widget and shows its permissions before installing it.
-  Widgets ready to install are listed in the [widget catalog](docs/widget-catalog.md).
+  [docs/widgets.md](docs/widgets.md)). Settings > Library installs the ones from the
+  [widget catalog](docs/widget-catalog.md) with one click; a GitHub link, a zip archive or a
+  folder works for any other.
+- Lizun and the widgets from the library update by themselves while the computer is idle
+  (Settings > About turns it off, or looks for a new version right away).
 - Widgets can be dragged into another order or a second row and hidden, right in the island
   (pencil button) or in Settings > Widgets.
 - Settings window (gear in the island or the tray menu): language, launch at login, how the closed

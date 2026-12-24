@@ -33,7 +33,7 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
             // Built off the event loop thread, like the settings_open command.
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(err) = crate::settings::open(&app) {
+                if let Err(err) = crate::settings::open(&app, None) {
                     log::warn!("could not open settings: {err}");
                 }
             });

@@ -15,6 +15,7 @@ mod system_tray;
 mod updater;
 mod widget_actions;
 mod widget_apps;
+mod widget_catalog;
 mod widget_install;
 mod widget_network;
 mod widget_settings;
@@ -61,12 +62,15 @@ pub fn run() {
             clipboard::clipboard_remove,
             clipboard::clipboard_clear,
             file_tray::file_tray_allow,
+            file_tray::file_tray_existing,
             hotkeys::hotkeys_check,
             hotkeys::hotkeys_pause,
             hotkeys::hotkeys_status,
             widgets::widgets_list,
             widgets::widgets_reload,
             widgets::widgets_open_folder,
+            widget_catalog::widget_library,
+            widget_catalog::widget_library_open,
             widget_install::widgets_install_prepare,
             widget_install::widgets_install_confirm,
             widget_install::widgets_install_cancel,
@@ -86,6 +90,9 @@ pub fn run() {
             widget_settings::widget_settings_all,
             widget_settings::widget_settings_set,
             widget_settings::widget_settings_reset,
+            updater::update_status,
+            updater::update_check,
+            updater::update_install,
             settings::settings_open,
             settings::app_info,
             settings::app_quit,
@@ -108,6 +115,7 @@ pub fn run() {
             hotkeys::start(app.handle(), &preferences.hotkeys);
             browser::start(app.handle(), preferences.browser_media, preferences.browser_media_port);
             updater::start(app.handle());
+            widget_catalog::start(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -2,7 +2,7 @@
 //! the path to an .ics file the user puts in the widget's settings (see ADR 0006).
 //!
 //! A background thread reads the feed when the setting changes and then every few minutes (a
-//! file as soon as it changes), expands the events of the weeks around today and sends them to
+//! file as soon as it changes), expands the events of the months around today and sends them to
 //! the island. A link is a secret that gives read access to the calendar, so it is never logged.
 
 use std::fs;
@@ -31,12 +31,14 @@ pub const WIDGET_ID: &str = "builtin:calendar";
 pub const EVENT_CHANGED: &str = "calendar://changed";
 const URL_KEY: &str = "icsUrl";
 const REFRESH_KEY: &str = "refreshMinutes";
+const EVENTS_KEY: &str = "events";
 /// Feeds of calendars with years of history run to a few megabytes.
 const MAX_FEED_BYTES: u64 = 20 * 1024 * 1024;
-/// Days around today whose events are kept, enough for the week shown and the hours until the
-/// next download.
-const DAYS_BEFORE: u64 = 7;
-const DAYS_AFTER: u64 = 21;
+/// Days around today whose events are kept: the six weeks the month view shows for any month from
+/// the previous one to the one after next (`MONTHS_BACK` and `MONTHS_AHEAD` in MonthView.svelte),
+/// and a day for the hours until the next download.
+const DAYS_BEFORE: u64 = 68;
+const DAYS_AFTER: u64 = 106;
 /// After a failed download, the next try comes sooner than the usual refresh.
 const RETRY_AFTER_ERROR: Duration = Duration::from_secs(2 * 60);
 /// How often a calendar file is checked for changes.
@@ -64,7 +66,28 @@ pub fn settings() -> Vec<SettingSpec> {
             step: 5.0,
             unit: t("calendar.settings.refreshUnit"),
         },
-        // Read by the island; the core does not need it.
+        SettingSpec::Toggle {
+            key: EVENTS_KEY.into(),
+            label: t("calendar.settings.events"),
+            description: t("calendar.settings.eventsDescription"),
+            default: true,
+        },
+        // The rest is read by the island; the core does not need it.
+        SettingSpec::Select {
+            key: "view".into(),
+            label: t("calendar.settings.view"),
+            description: t("calendar.settings.viewDescription"),
+            default: "week".into(),
+            options: ["week", "month", "agenda", "day"]
+                .map(|view| SelectOption { value: view.into(), label: t(&format!("calendar.settings.views.{view}")) })
+                .into(),
+        },
+        SettingSpec::Toggle {
+            key: "hints".into(),
+            label: t("calendar.settings.hints"),
+            description: t("calendar.settings.hintsDescription"),
+            default: false,
+        },
         SettingSpec::Select {
             key: "endedToday".into(),
             label: t("calendar.settings.endedToday"),
@@ -81,11 +104,11 @@ pub fn settings() -> Vec<SettingSpec> {
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
-    /// False while no link is set.
+    /// False while no link is set or the events are turned off.
     pub configured: bool,
     /// True while the feed is being downloaded.
     pub loading: bool,
-    /// Events of the weeks around today. Kept from the last download when a later one fails.
+    /// Events of the months around today. Kept from the last download when a later one fails.
     pub events: Vec<Event>,
     pub error: Option<String>,
     /// When the feed was last read, in milliseconds since the Unix epoch.
@@ -142,7 +165,10 @@ fn run(app: &AppHandle, wakes: Receiver<()>) {
     let mut last_stamp = None;
     loop {
         let values = crate::widget_settings::values_of(app, WIDGET_ID);
-        let input = values.get(URL_KEY).and_then(Value::as_str).unwrap_or_default().trim().to_string();
+        // With the events turned off there is nothing to read; the link stays in the settings.
+        let shown = values.get(EVENTS_KEY).and_then(Value::as_bool).unwrap_or(true);
+        let input = values.get(URL_KEY).and_then(Value::as_str).filter(|_| shown);
+        let input = input.unwrap_or_default().trim().to_string();
         let minutes = values.get(REFRESH_KEY).and_then(Value::as_f64).unwrap_or(15.0);
         let refresh = Duration::from_secs_f64(minutes.max(1.0) * 60.0);
 

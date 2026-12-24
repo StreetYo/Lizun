@@ -1,4 +1,5 @@
-//! Installing and removing the user's widgets: from a GitHub link, a zip archive or a folder.
+//! Installing and removing the user's widgets: from the library, a GitHub link, a zip archive or
+//! a folder.
 //!
 //! Installing takes two steps. `widgets_install_prepare` downloads or copies the widget into a
 //! staging folder and validates it there, then returns its manifest so the settings window can
@@ -24,6 +25,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use zip::ZipArchive;
 
 use crate::i18n::{t, tf};
+use crate::widget_catalog::Entry;
 use crate::widgets::{self, InstalledWidget, MANIFEST_FILE, WidgetManifest};
 
 /// Largest archive Lizun downloads or opens.
@@ -42,6 +44,8 @@ const LOCAL_SOURCE: &str = "local";
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum InstallSource {
+    /// A widget from the library, see `widget_catalog`.
+    Library { id: String },
     /// A link to a GitHub repository, a folder or release in one, or a zip file on GitHub.
     Github { url: String },
     /// A zip archive or a widget folder on this computer.
@@ -110,6 +114,13 @@ pub fn init(app: &AppHandle) {
 #[tauri::command]
 pub async fn widgets_install_prepare(app: AppHandle, source: InstallSource) -> Result<PendingInstall, String> {
     let installer = app.state::<Installer>();
+    let listed = match &source {
+        InstallSource::Library { id } => {
+            Some(crate::widget_catalog::find(&app, id).ok_or_else(|| t("install.notInLibrary"))?)
+        }
+        _ => None,
+    };
+    let source = listed.as_ref().map_or(source, |entry| InstallSource::Github { url: entry.link() });
     let token = installer.next_token.fetch_add(1, Ordering::Relaxed) + 1;
     let dir = staging_root(&app).ok_or("no app data folder")?.join(token.to_string());
 
@@ -117,6 +128,7 @@ pub async fn widgets_install_prepare(app: AppHandle, source: InstallSource) -> R
     let (manifest, origin, source) = tauri::async_runtime::spawn_blocking(move || stage(&source, &staging))
         .await
         .map_err(|e| e.to_string())?
+        .and_then(|staged| check_listed(listed.as_ref(), &staged.0).map(|()| staged))
         .inspect_err(|_| remove_quietly(&dir))?;
 
     let replaces = match widgets::lookup(&app, &manifest.id) {
@@ -168,6 +180,33 @@ pub async fn widgets_install_confirm(app: AppHandle, token: u64) -> Result<Vec<I
     let widgets = widgets::reload(&app);
     record_source(&app, &id, source)?;
     Ok(widgets)
+}
+
+/// Installs a newer version of an installed widget from the library without asking; the caller
+/// made sure that it comes from the same repository and gets no more access.
+pub fn install_update(app: &AppHandle, entry: &Entry) -> Result<(), String> {
+    let token = app.state::<Installer>().next_token.fetch_add(1, Ordering::Relaxed) + 1;
+    let dir = staging_root(app).ok_or("no app data folder")?.join(token.to_string());
+    let (manifest, _, source) = stage(&InstallSource::Github { url: entry.link() }, &dir)
+        .and_then(|staged| check_listed(Some(entry), &staged.0).map(|()| staged))
+        .inspect_err(|_| remove_quietly(&dir))?;
+    install(app, Staged { token, dir, manifest, source, source_changed: false })?;
+    widgets::reload(app);
+    Ok(())
+}
+
+/// The library shows the access of the listed widget, so a download that is anything else is
+/// refused.
+fn check_listed(listed: Option<&Entry>, manifest: &WidgetManifest) -> Result<(), String> {
+    match listed {
+        Some(entry) if !entry.lists(manifest) => Err(t("install.notAsListed")),
+        _ => Ok(()),
+    }
+}
+
+/// Where the widget with this id was installed from, if Lizun knows.
+pub fn source_of(app: &AppHandle, id: &str) -> Option<String> {
+    app.state::<Installer>().sources.lock().unwrap().get(id).cloned()
 }
 
 #[tauri::command]
@@ -251,6 +290,8 @@ fn stage(source: &InstallSource, dir: &Path) -> Result<(WidgetManifest, String, 
             path.display().to_string()
         }
         InstallSource::Path { .. } => return Err(t("install.zipOrFolder")),
+        // Turned into the link of the listed commit before it gets here.
+        InstallSource::Library { .. } => return Err(t("install.notInLibrary")),
     };
     let manifest = widgets::load_manifest(&widget_dir).map_err(|err| tf("install.invalidManifest", &[("error", &err)]))?;
     if !widget_dir.join(&manifest.entry).is_file() {

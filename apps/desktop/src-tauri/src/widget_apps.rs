@@ -32,7 +32,7 @@ const FOLDERS: &[(&str, &str)] = &[
 ];
 
 /// A program in a widget's manifest.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AppSpec {
     /// What the widget calls it by.

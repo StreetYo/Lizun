@@ -1,6 +1,7 @@
 <script lang="ts">
   import CaretLeft from 'phosphor-svelte/lib/CaretLeft';
   import CaretRight from 'phosphor-svelte/lib/CaretRight';
+  import Checks from 'phosphor-svelte/lib/Checks';
   import ClipboardText from 'phosphor-svelte/lib/ClipboardText';
   import GearSix from 'phosphor-svelte/lib/GearSix';
   import PencilSimple from 'phosphor-svelte/lib/PencilSimple';
@@ -8,6 +9,7 @@
   import Trash from 'phosphor-svelte/lib/Trash';
   import Tray from 'phosphor-svelte/lib/Tray';
   import { clipboardHistory } from '../lib/clipboard.svelte';
+  import { fileTray } from '../lib/fileTray.svelte';
   import { t } from '../lib/i18n.svelte';
   import { invoke } from '../lib/platform';
   import { preferences } from '../lib/preferences.svelte';
@@ -37,7 +39,8 @@
   let moreLeft = $state(false);
   let moreRight = $state(false);
 
-  /** Which sides have widgets out of sight, and the width the other tabs take. */
+  /** Which sides have widgets out of sight, and the width the other tabs take. Measured again
+   * once widgets have slid into place: on their way they reach past the end of the row. */
   function measure(): void {
     if (!scroller) return;
     const { scrollLeft, clientWidth, scrollWidth } = scroller;
@@ -95,6 +98,7 @@
     if (!ui.expanded) {
       editing = false;
       disarmClear();
+      fileTray.selected.clear();
     }
   });
 
@@ -132,6 +136,25 @@
           <button class="tool" title={t('island.editWidgets')} onclick={() => (editing = true)}>
             <PencilSimple size={16} weight="fill" />
           </button>
+        {:else if tab === 'tray' && fileTray.files.length}
+          {@const count = fileTray.selected.size}
+          {#if count}
+            <span class="count">{t('island.selectedFiles', { count })}</span>
+            <button class="tool" title={t('island.removeSelected')} onclick={() => fileTray.removeSelected()}>
+              <Trash size={16} weight="fill" />
+            </button>
+          {/if}
+          {#if fileTray.files.length > 1}
+            {@const all = count === fileTray.files.length}
+            <button
+              class="tool"
+              class:on={all}
+              title={all ? t('island.selectNone') : t('island.selectAll')}
+              onclick={() => (all ? fileTray.selected.clear() : fileTray.selectAll())}
+            >
+              <Checks size={17} weight="bold" />
+            </button>
+          {/if}
         {:else if tab === 'clipboard' && clipboardHistory.entries.length}
           {#if clearArmed}
             <button class="confirm-clear" onclick={clearHistory} onpointerleave={disarmClear}>
@@ -161,6 +184,7 @@
         style:max-width="{maxWidth + 2 * ROW_BLEED}px"
         style:--bleed="{ROW_BLEED}px"
         onscroll={measure}
+        ontransitionend={measure}
         onwheel={wheel}
       >
         <WidgetsView {editing} />
@@ -325,6 +349,20 @@
   .tool:hover {
     color: var(--text);
     background: var(--card);
+  }
+
+  .tool.on {
+    color: var(--accent);
+  }
+
+  .count {
+    align-self: center;
+    margin-right: 4px;
+    font-size: 12.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+    white-space: nowrap;
   }
 
   .confirm-clear {

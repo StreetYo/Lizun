@@ -101,6 +101,9 @@ pub struct InstalledWidget {
     /// `bundled` for widgets shipped with Lizun, `dev` for the repository's examples (debug
     /// builds only), `user` for widgets the user installed.
     pub source: &'static str,
+    /// When the manifest was written, in milliseconds since the Unix epoch. Installing writes it
+    /// anew, so the island starts a widget over that was updated while it was showing.
+    pub revision: u64,
     #[serde(skip)]
     pub dir: PathBuf,
 }
@@ -179,13 +182,19 @@ fn refresh<R: Runtime>(app: &AppHandle<R>) -> Vec<InstalledWidget> {
                 Ok(manifest) if found.iter().any(|w| w.manifest.id == manifest.id) => {
                     log::warn!("skipping {}: widget id {} is already installed", dir.display(), manifest.id);
                 }
-                Ok(manifest) => found.push(InstalledWidget { manifest, source, dir }),
+                Ok(manifest) => found.push(InstalledWidget { manifest, source, revision: revision(&dir), dir }),
                 Err(err) => log::warn!("skipping widget in {}: {err}", dir.display()),
             }
         }
     }
     *app.state::<Registry>().widgets.write().unwrap() = found.clone();
     found
+}
+
+fn revision(dir: &Path) -> u64 {
+    let modified = fs::metadata(dir.join(MANIFEST_FILE)).and_then(|file| file.modified()).ok();
+    let age = modified.and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
+    age.map_or(0, |age| age.as_millis() as u64)
 }
 
 /// Folders to scan, in priority order: a widget id found in an earlier folder cannot be taken
@@ -237,7 +246,7 @@ pub fn load_manifest(dir: &Path) -> Result<WidgetManifest, String> {
     Ok(manifest)
 }
 
-fn validate(manifest: &WidgetManifest) -> Result<(), String> {
+pub(crate) fn validate(manifest: &WidgetManifest) -> Result<(), String> {
     let id = &manifest.id;
     let id_chars_ok = id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-');
     if !(3..=64).contains(&id.len()) || !id_chars_ok || !id.starts_with(|c: char| c.is_ascii_alphanumeric()) {

@@ -2,7 +2,9 @@
   import Minus from 'phosphor-svelte/lib/Minus';
   import Plus from 'phosphor-svelte/lib/Plus';
   import SquaresFour from 'phosphor-svelte/lib/SquaresFour';
+  import Storefront from 'phosphor-svelte/lib/Storefront';
   import { t } from '../lib/i18n.svelte';
+  import { invoke } from '../lib/platform';
   import { preferences, WIDGET_ROWS } from '../lib/preferences.svelte';
   import { placeWidget, setWidgetEnabled, widgetLayout, type LayoutEntry } from '../lib/widgets/layout.svelte';
   import { widgetRegistry } from '../lib/widgets/registry.svelte';
@@ -179,6 +181,10 @@
     save(setWidgetEnabled(layout, entry.id, enabled));
   }
 
+  function openLibrary(): void {
+    invoke('settings_open', { section: 'library' }).catch((err) => console.warn('settings', err));
+  }
+
   function save(saving: Promise<void>): void {
     saving.catch((err) => console.warn('could not save the widget layout', err));
   }
@@ -253,6 +259,9 @@
     {:else}
       <span class="note">{t('island.editNote')}</span>
     {/each}
+    <button class="add library" onclick={openLibrary}>
+      <Storefront size={13} weight="fill" />{t('island.moreWidgets')}
+    </button>
   </div>
 {/if}
 
@@ -406,7 +415,13 @@
     color: var(--text);
   }
 
+  .library {
+    margin-left: auto;
+    color: var(--accent);
+  }
+
   .note {
+    flex: 1;
     font-size: 12.5px;
     color: var(--text-tertiary);
   }

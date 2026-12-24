@@ -15,6 +15,11 @@
     "done": "Done",
     "settings": "Settings",
     "removeFromTray": "Remove from tray",
+    "selectedFiles_one": "{count} selected",
+    "selectedFiles_other": "{count} selected",
+    "selectAll": "Select all files",
+    "selectNone": "Clear the selection",
+    "removeSelected": "Remove the selected files from the tray",
     "trayEmpty": "Drop files onto the island to keep them here",
     "dropTray": "Files Tray",
     "dropFiles_one": "{count} file",
@@ -28,6 +33,7 @@
     "allHiddenEditing": "All widgets are hidden. Add them back below.",
     "editNote": "Drag a widget to move it, also into the second row. Hidden widgets appear here.",
     "dropInRow": "Drag a widget here",
+    "moreWidgets": "More widgets",
     "clipboard": "Clipboard",
     "clearClipboard": "Clear clipboard history",
     "clearClipboardAsk": "Clear all?"
@@ -43,7 +49,7 @@
     },
     "calendar": {
       "name": "Calendar",
-      "description": "The week around today, with events from your calendar link or file"
+      "description": "Events from your calendar link or file, as a week, a month, a list or a single day"
     },
     "tray": {
       "name": "Files Tray",
@@ -88,6 +94,10 @@
     "noEvents": "No events",
     "nothingElseToday": "Nothing else today",
     "nothingToday": "Nothing for today",
+    "nothingSoon": "Nothing in the next 30 days",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "backToToday": "Back to today",
     "settingsPath": "Settings › Widgets › Calendar",
     "addSource": "Add a calendar link or file",
     "inSettings": "in Settings › Widgets",
@@ -102,6 +112,18 @@
       "refresh": "Refresh every",
       "refreshDescription": "Google updates the feed itself only every few hours. Files are read again as soon as they change.",
       "refreshUnit": "min",
+      "events": "Show events",
+      "eventsDescription": "Turned off, the calendar shows the dates alone and does not read your calendar; the link stays here.",
+      "view": "View",
+      "viewDescription": "How the calendar looks in the island.",
+      "views": {
+        "week": "Week",
+        "month": "Month",
+        "agenda": "Upcoming events",
+        "day": "Today only"
+      },
+      "hints": "Hints on hover",
+      "hintsDescription": "Point at an event's time to see how long until it starts or ends, and at its name to see it in full.",
       "endedToday": "Events that ended today",
       "endedTodayDescription": "Earlier days always show their events, dimmed.",
       "showDimmed": "Show dimmed",
@@ -146,6 +168,7 @@
       "shortcuts": "Shortcuts",
       "media": "Media",
       "widgets": "Widgets",
+      "library": "Library",
       "clipboard": "Clipboard",
       "about": "About"
     },
@@ -246,7 +269,7 @@
       "choose": "Choose…",
       "secretSaved": "Saved",
       "secretClear": "Clear",
-      "add": "Add a widget",
+      "add": "Add widgets",
       "githubLink": "Link to a widget on GitHub",
       "install": "Install",
       "update": "Update",
@@ -268,7 +291,7 @@
       "remove": "Remove",
       "removeNamed": "Remove {name}",
       "keep": "Keep",
-      "none": "No widgets installed yet. Add one with a GitHub link, a zip archive or a folder.",
+      "none": "No widgets installed yet. Pick some in the library.",
       "drop": "Drop a zip archive or a widget folder to install it",
       "dropOne": "Drop one widget at a time.",
       "chooseArchive": "Choose a widget archive",
@@ -276,6 +299,19 @@
       "chooseFolder": "Choose a widget folder",
       "wasUpdated": "{name} was updated to {version}.",
       "wasInstalled": "{name} was installed and is in the island now."
+    },
+    "library": {
+      "title": "Widget library",
+      "intro": "Pick a widget and it appears in the island right away. Each card lists everything the widget has access to.",
+      "install": "Install",
+      "update": "Update to {version}",
+      "installing": "Installing…",
+      "installed": "Installed",
+      "updateAsks": "The new version asks for more access, so it is not installed by itself.",
+      "source": "Source code of {name}",
+      "other": "Other sources",
+      "otherHint": "Widgets that are not in the library, such as your own.",
+      "refreshing": "Looking for new widgets…"
     },
     "permissions": {
       "mediaRead": "Reads now playing",
@@ -349,7 +385,20 @@
       "tagline": "Open-source dynamic island with installable widgets.",
       "updates": "Updates",
       "autoUpdate": "Update automatically",
-      "autoUpdateHint": "Lizun downloads new versions in the background and installs them while you are away from the computer.",
+      "autoUpdateHint": "Lizun and widgets from the library download new versions in the background and install them while you are away from the computer.",
+      "version": "Version",
+      "check": "Check for updates",
+      "restart": "Install and restart",
+      "notChecked": "Not checked yet since Lizun started.",
+      "checking": "Checking for a new version…",
+      "upToDate": "This is the latest version. Checked at {time}.",
+      "downloading": "Downloading version {version}…",
+      "downloadingPercent": "Downloading version {version}: {percent}%",
+      "ready": "Version {version} is ready. It installs by itself while you are away.",
+      "readyManual": "Version {version} is ready to install.",
+      "installingVersion": "Installing version {version}…",
+      "checkFailed": "Could not update: {error}",
+      "unsupported": "This copy does not update itself: only the one from the setup program does.",
       "quit": "Quit Lizun"
     }
   },
@@ -359,6 +408,8 @@
     "notWaiting": "This install is no longer waiting. Start it again.",
     "notInstalled": "This widget is not installed.",
     "onlyUser": "Only widgets you installed can be removed.",
+    "notInLibrary": "This widget is no longer in the library.",
+    "notAsListed": "The downloaded widget is not the one the library describes, so it was not installed.",
     "folderWithoutManifest": "This folder has no manifest.json. Choose the widget's own folder.",
     "zipOrFolder": "Choose a .zip archive or a widget folder.",
     "invalidManifest": "The manifest is invalid: {error}",
@@ -376,6 +427,9 @@
     "noManifestInFolder": "There is no manifest.json in the folder {folder}, so it holds no Lizun widget.",
     "noManifest": "There is no manifest.json here, so this is not a Lizun widget.",
     "severalWidgets": "There are several widgets here ({list}). Install one at a time: link to its folder on GitHub or choose that folder."
+  },
+  "library": {
+    "offline": "Could not get the latest list, so this one may be out of date: {error}"
   },
   "browser": {
     "portInUse": "Port {port} is used by another app.",

@@ -51,8 +51,8 @@ A widget runs in a sandbox and gets only the permissions and network origins its
 
 ## Consequences
 
-- There are no automatic updates: installing the same link again updates the widget. Keeping
-  the source link per widget to offer an Update button is a natural next step.
+- A widget installed from a link has no automatic updates: installing the same link again updates
+  it. Widgets from the library update by themselves since [ADR 0013](0013-widget-library.md).
 - A link to a branch installs whatever is on it at that moment; authors who want fixed versions
   publish releases.
 - A branch name with a slash cannot be given in a `/tree/` link.

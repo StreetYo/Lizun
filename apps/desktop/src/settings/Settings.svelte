@@ -4,6 +4,7 @@
   import { open } from '@tauri-apps/plugin-dialog';
   import ArrowClockwise from 'phosphor-svelte/lib/ArrowClockwise';
   import CircleNotch from 'phosphor-svelte/lib/CircleNotch';
+  import CheckCircle from 'phosphor-svelte/lib/CheckCircle';
   import ClipboardText from 'phosphor-svelte/lib/ClipboardText';
   import DotsSixVertical from 'phosphor-svelte/lib/DotsSixVertical';
   import FileZip from 'phosphor-svelte/lib/FileZip';
@@ -15,6 +16,7 @@
   import Keyboard from 'phosphor-svelte/lib/Keyboard';
   import MusicNotes from 'phosphor-svelte/lib/MusicNotes';
   import PuzzlePiece from 'phosphor-svelte/lib/PuzzlePiece';
+  import Storefront from 'phosphor-svelte/lib/Storefront';
   import Trash from 'phosphor-svelte/lib/Trash';
   import X from 'phosphor-svelte/lib/X';
   import { browserMedia } from '../lib/browserMedia.svelte';
@@ -28,7 +30,7 @@
     type Refusal,
   } from '../lib/hotkeys.svelte';
   import { i18n, LANGUAGES, t, tSplit, type MessageKey } from '../lib/i18n.svelte';
-  import { invoke, isTauri, onFileDrag } from '../lib/platform';
+  import { invoke, isTauri, listen, onFileDrag } from '../lib/platform';
   import {
     preferences,
     WIDGET_ROWS,
@@ -37,6 +39,7 @@
     type MiniIslandShape,
   } from '../lib/preferences.svelte';
   import { Reorder } from '../lib/reorder.svelte';
+  import { updates } from '../lib/updates.svelte';
   import { WidgetInstaller } from '../lib/widgets/installer.svelte';
   import {
     arrangeWidgets,
@@ -46,10 +49,12 @@
     widgetLayout,
     type LayoutEntry,
   } from '../lib/widgets/layout.svelte';
+  import { widgetLibrary, type LibraryWidget } from '../lib/widgets/library.svelte';
   import { localized, type SettingSpec, type SettingValue, type WidgetManifest } from '../lib/widgets/registry.svelte';
   import { widgetSettings, type SettingsOwner } from '../lib/widgets/settings.svelte';
 
-  type Section = 'general' | 'shortcuts' | 'media' | 'widgets' | 'clipboard' | 'about';
+  const SECTIONS = ['general', 'shortcuts', 'media', 'widgets', 'library', 'clipboard', 'about'] as const;
+  type Section = (typeof SECTIONS)[number];
 
   const VISIBILITY: IslandVisibility[] = ['always', 'autoHide', 'hidden'];
   const SHAPES: MiniIslandShape[] = ['notch', 'pill'];
@@ -69,7 +74,13 @@
     'clipboard:write': 'settings.permissions.clipboardWrite',
   };
 
-  let section = $state<Section>('general');
+  /** The window can be opened at a section, for example from the island (see settings.rs). */
+  let section = $state<Section>(known(location.hash.slice(1)) ?? 'general');
+
+  function known(name: string): Section | undefined {
+    return SECTIONS.find((section) => section === name);
+  }
+
   let launchAtLogin = $state(false);
   let widgets = $state<WidgetManifest[]>([]);
   /** Settings of the built-in widgets, declared in the core in its current language. */
@@ -87,9 +98,16 @@
     void clipboardHistory.start();
     void hotkeyStatus.start();
     void widgetSettings.start();
+    void updates.start();
+    const stops = [
+      widgetLibrary.start(),
+      listen<string>('settings://section', (name) => (section = known(name) ?? section)),
+      // Widgets also update by themselves.
+      listen('widgets://changed', () => void listWidgets()),
+    ];
     void (async () => {
       info = (await invoke('app_info')) ?? info;
-      widgets = (await invoke<WidgetManifest[]>('widgets_list')) ?? [];
+      await listWidgets();
       if (isTauri) launchAtLogin = await isEnabled().catch(() => false);
     })();
     // A zip archive or a folder dropped anywhere on the window is installed as a widget.
@@ -99,15 +117,24 @@
       leave: () => (dropping = false),
       drop: (paths) => {
         dropping = false;
-        section = 'widgets';
+        section = 'library';
         if (paths.length === 1) void installer.prepare({ kind: 'path', path: paths[0] });
         else installer.error = t('settings.widgets.dropOne');
       },
     });
     return () => {
       installer.cancel();
-      void stop.then((unlisten) => unlisten());
+      for (const stopped of [stop, ...stops]) void stopped.then((unlisten) => unlisten());
     };
+  });
+
+  async function listWidgets(): Promise<void> {
+    widgets = (await invoke<WidgetManifest[]>('widgets_list')) ?? [];
+  }
+
+  // Opening the library looks for new widgets and versions.
+  $effect(() => {
+    if (section === 'library') untrack(() => void widgetLibrary.load(true));
   });
 
   // The core words the built-in widgets' settings, so they are read again in a new language.
@@ -498,6 +525,7 @@
   const installer = new WidgetInstaller((list) => {
     widgets = list;
     void widgetSettings.load();
+    void widgetLibrary.load();
   });
   let link = $state('');
   let dropping = $state(false);
@@ -519,6 +547,7 @@
     removing = null;
     try {
       widgets = await invoke<WidgetManifest[]>('widgets_uninstall', { id: widget.id });
+      void widgetLibrary.load();
     } catch (err) {
       error = t('settings.errors.remove', { name: widget.name, error: String(err) });
     }
@@ -528,6 +557,42 @@
     error = null;
     invoke('widgets_open_folder').catch((err) => (error = t('settings.errors.openFolder', { error: String(err) })));
   }
+
+  function openRepository(widget: LibraryWidget): void {
+    error = null;
+    invoke('widget_library_open', { id: widget.manifest.id }).catch(
+      (err) => (error = t('settings.errors.openLink', { error: String(err) })),
+    );
+  }
+
+  /** Pictures that could not be loaded, for example offline. */
+  let noPicture = $state<Record<string, boolean>>({});
+
+  const updateText = $derived.by((): { text: string; bad?: boolean } => {
+    const status = updates.status;
+    if (!status) return { text: '' };
+    if (!status.supported) return { text: t('settings.about.unsupported') };
+    const version = status.version ?? '';
+    switch (status.stage) {
+      case 'checking':
+        return { text: t('settings.about.checking') };
+      case 'downloading':
+        return {
+          text:
+            status.percent === null
+              ? t('settings.about.downloading', { version })
+              : t('settings.about.downloadingPercent', { version, percent: status.percent }),
+        };
+      case 'ready':
+        return { text: t(preferences.value.autoUpdate ? 'settings.about.ready' : 'settings.about.readyManual', { version }) };
+      case 'installing':
+        return { text: t('settings.about.installingVersion', { version }) };
+    }
+    if (status.error) return { text: t('settings.about.checkFailed', { error: status.error }), bad: true };
+    if (status.checkedAt === null) return { text: t('settings.about.notChecked') };
+    const time = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(status.checkedAt);
+    return { text: t('settings.about.upToDate', { time }) };
+  });
 
   function openExtensionStore(): void {
     error = null;
@@ -676,6 +741,55 @@
   </div>
 {/snippet}
 
+<!-- How an install goes: the check, what the widget asks for, and the outcome. -->
+{#snippet installState()}
+  {#if installer.busy === 'checking'}
+    <div class="row progress">
+      <span class="spin"><CircleNotch size={16} weight="bold" /></span> {t('settings.widgets.checking')}
+    </div>
+  {/if}
+  {#if installer.pending}
+    {@const { origin, replaces, previousSource, sourceChanged } = installer.pending}
+    {@const manifest = localized(installer.pending.manifest)}
+    <div class="row review">
+      <div class="text">
+        <div class="label">{manifest.name} <span class="version">{manifest.version}</span></div>
+        {#if manifest.description}<div class="hint">{manifest.description}</div>{/if}
+        <div class="hint">
+          {manifest.author ? `${t('settings.widgets.by', { author: manifest.author })} · ` : ''}{manifest.id}
+        </div>
+        <div class="hint origin">{t('settings.widgets.from', { origin })}</div>
+        {#if sourceChanged}
+          {#if replaces}
+            <div class="hint">{t('settings.widgets.replacesVersion', { version: replaces })}</div>
+          {/if}
+          <div class="hint warning">
+            {previousSource
+              ? t('settings.widgets.sourceChanged', {
+                  source: previousSource === 'local' ? t('settings.widgets.sourceLocal') : previousSource,
+                })
+              : t('settings.widgets.sourceUnknown')}
+          </div>
+        {:else if replaces}
+          <div class="hint">{t('settings.widgets.replaces', { version: replaces })}</div>
+        {/if}
+        {@render permissionChips(manifest)}
+        <div class="hint">{t('settings.widgets.sandbox')}</div>
+      </div>
+    </div>
+    <div class="row review-actions">
+      <button class="secondary" onclick={() => installer.cancel()} disabled={installer.busy !== null}>
+        {t('settings.widgets.cancel')}
+      </button>
+      <button class="primary" onclick={confirmInstall} disabled={installer.busy !== null}>
+        {replaces ? t('settings.widgets.update') : t('settings.widgets.install')}
+      </button>
+    </div>
+  {/if}
+  {#if installer.error}<div class="row message bad">{installer.error}</div>{/if}
+  {#if installer.done}<div class="row message ok">{installer.done}</div>{/if}
+{/snippet}
+
 <svelte:window
   onkeydowncapture={recordKey}
   onkeyupcapture={releaseKey}
@@ -700,11 +814,16 @@
     <button class:active={section === 'widgets'} onclick={() => (section = 'widgets')}>
       <PuzzlePiece size={16} weight="fill" /> {t('settings.nav.widgets')}
     </button>
+    <button class:active={section === 'library'} onclick={() => (section = 'library')}>
+      <Storefront size={16} weight="fill" /> {t('settings.nav.library')}
+      {#if widgetLibrary.updates}<span class="count">{widgetLibrary.updates}</span>{/if}
+    </button>
     <button class:active={section === 'clipboard'} onclick={() => (section = 'clipboard')}>
       <ClipboardText size={16} weight="fill" /> {t('settings.nav.clipboard')}
     </button>
     <button class:active={section === 'about'} onclick={() => (section = 'about')}>
       <Info size={16} weight="fill" /> {t('settings.nav.about')}
+      {#if updates.status?.stage === 'ready'}<span class="count">1</span>{/if}
     </button>
   </nav>
 
@@ -919,6 +1038,7 @@
       <div class="head">
         <h1>{t('settings.widgets.title')}</h1>
         <div class="actions">
+          <button class="primary" onclick={() => (section = 'library')}>{t('settings.widgets.add')}</button>
           <button class="secondary" onclick={openWidgetsFolder}>
             <FolderOpen size={15} weight="fill" /> {t('settings.widgets.openFolder')}
           </button>
@@ -999,82 +1119,6 @@
         {/each}
       </div>
 
-      <h2>{t('settings.widgets.add')}</h2>
-      <div class="card installer">
-        <form class="row" onsubmit={installFromLink}>
-          <span class="source-icon"><GithubLogo size={18} weight="fill" /></span>
-          <input
-            class="text-input link-input"
-            type="text"
-            placeholder="https://github.com/owner/widget"
-            aria-label={t('settings.widgets.githubLink')}
-            spellcheck="false"
-            autocomplete="off"
-            bind:value={link}
-            disabled={installer.busy !== null}
-          />
-          {#if !installer.pending}
-            <button class="primary" type="submit" disabled={installer.busy !== null || !link.trim()}>
-              {t('settings.widgets.install')}
-            </button>
-          {/if}
-        </form>
-        <div class="row local">
-          <span class="hint">{t('settings.widgets.fromComputer')}</span>
-          <button class="secondary" onclick={() => installer.choose('zip')} disabled={installer.busy !== null}>
-            <FileZip size={15} weight="fill" /> {t('settings.widgets.zip')}
-          </button>
-          <button class="secondary" onclick={() => installer.choose('folder')} disabled={installer.busy !== null}>
-            <Folder size={15} weight="fill" /> {t('settings.widgets.folder')}
-          </button>
-        </div>
-        {#if installer.busy === 'checking'}
-          <div class="row progress">
-            <span class="spin"><CircleNotch size={16} weight="bold" /></span> {t('settings.widgets.checking')}
-          </div>
-        {/if}
-        {#if installer.pending}
-          {@const { origin, replaces, previousSource, sourceChanged } = installer.pending}
-          {@const manifest = localized(installer.pending.manifest)}
-          <div class="row review">
-            <div class="text">
-              <div class="label">{manifest.name} <span class="version">{manifest.version}</span></div>
-              {#if manifest.description}<div class="hint">{manifest.description}</div>{/if}
-              <div class="hint">
-                {manifest.author ? `${t('settings.widgets.by', { author: manifest.author })} · ` : ''}{manifest.id}
-              </div>
-              <div class="hint origin">{t('settings.widgets.from', { origin })}</div>
-              {#if sourceChanged}
-                {#if replaces}
-                  <div class="hint">{t('settings.widgets.replacesVersion', { version: replaces })}</div>
-                {/if}
-                <div class="hint warning">
-                  {previousSource
-                    ? t('settings.widgets.sourceChanged', {
-                        source: previousSource === 'local' ? t('settings.widgets.sourceLocal') : previousSource,
-                      })
-                    : t('settings.widgets.sourceUnknown')}
-                </div>
-              {:else if replaces}
-                <div class="hint">{t('settings.widgets.replaces', { version: replaces })}</div>
-              {/if}
-              {@render permissionChips(manifest)}
-              <div class="hint">{t('settings.widgets.sandbox')}</div>
-            </div>
-          </div>
-          <div class="row review-actions">
-            <button class="secondary" onclick={() => installer.cancel()} disabled={installer.busy !== null}>
-              {t('settings.widgets.cancel')}
-            </button>
-            <button class="primary" onclick={confirmInstall} disabled={installer.busy !== null}>
-              {replaces ? t('settings.widgets.update') : t('settings.widgets.install')}
-            </button>
-          </div>
-        {/if}
-        {#if installer.error}<div class="row message bad">{installer.error}</div>{/if}
-        {#if installer.done}<div class="row message ok">{installer.done}</div>{/if}
-      </div>
-
       <h2>{t('settings.widgets.installed')}</h2>
       {#if installedWidgets.length}
         <div class="card">
@@ -1110,9 +1154,98 @@
           {/each}
         </div>
       {:else}
-        <div class="card empty">{t('settings.widgets.none')}</div>
+        <div class="card empty none">
+          <span>{t('settings.widgets.none')}</span>
+          <button class="secondary" onclick={() => (section = 'library')}>
+            <Storefront size={15} weight="fill" /> {t('settings.nav.library')}
+          </button>
+        </div>
       {/if}
       {#if info.widgetsDir}<p class="path">{info.widgetsDir}</p>{/if}
+    {:else if section === 'library'}
+      <h1>{t('settings.library.title')}</h1>
+      <p class="intro">{t('settings.library.intro')}</p>
+      {#if widgetLibrary.error}<p class="note offline">{widgetLibrary.error}</p>{/if}
+      <div class="library">
+        {#each widgetLibrary.widgets as widget (widget.manifest.id)}
+          {@const manifest = localized(widget.manifest)}
+          {@const current = installer.libraryId === manifest.id}
+          {@const working = current && installer.busy !== null}
+          <article class="card">
+            <div class="picture">
+              {#if widget.picture && !noPicture[widget.picture]}
+                <img src={widget.picture} alt="" loading="lazy" onerror={() => (noPicture[widget.picture!] = true)} />
+              {:else}
+                <PuzzlePiece size={34} weight="fill" />
+              {/if}
+            </div>
+            <div class="about-widget">
+              <div class="label">{manifest.name} <span class="version">{manifest.version}</span></div>
+              <div class="hint">{manifest.description}</div>
+              {@render permissionChips(manifest)}
+              {#if widget.state === 'update' && widget.asksForMore}
+                <div class="hint">{t('settings.library.updateAsks')}</div>
+              {/if}
+            </div>
+            <div class="card-actions">
+              <button
+                class="link"
+                title={t('settings.library.source', { name: manifest.name })}
+                onclick={() => openRepository(widget)}>GitHub</button
+              >
+              {#if working}
+                <span class="installed"><span class="spin"><CircleNotch size={15} weight="bold" /></span> {t('settings.library.installing')}</span>
+              {:else if widget.state === 'installed' || widget.state === 'taken'}
+                <span class="installed"><CheckCircle size={16} weight="fill" /> {t('settings.library.installed')}</span>
+              {:else if !(current && installer.pending)}
+                <button class="primary" disabled={installer.busy !== null} onclick={() => installer.installListed(manifest.id)}>
+                  {widget.state === 'update'
+                    ? t('settings.library.update', { version: manifest.version })
+                    : t('settings.library.install')}
+                </button>
+              {/if}
+            </div>
+            {#if current && !working}{@render installState()}{/if}
+          </article>
+        {/each}
+      </div>
+      {#if widgetLibrary.loading}
+        <p class="note loading"><span class="spin"><CircleNotch size={14} weight="bold" /></span> {t('settings.library.refreshing')}</p>
+      {/if}
+
+      <h2>{t('settings.library.other')}</h2>
+      <p class="intro">{t('settings.library.otherHint')}</p>
+      <div class="card installer">
+        <form class="row" onsubmit={installFromLink}>
+          <span class="source-icon"><GithubLogo size={18} weight="fill" /></span>
+          <input
+            class="text-input link-input"
+            type="text"
+            placeholder="https://github.com/owner/widget"
+            aria-label={t('settings.widgets.githubLink')}
+            spellcheck="false"
+            autocomplete="off"
+            bind:value={link}
+            disabled={installer.busy !== null}
+          />
+          {#if !installer.pending}
+            <button class="primary" type="submit" disabled={installer.busy !== null || !link.trim()}>
+              {t('settings.widgets.install')}
+            </button>
+          {/if}
+        </form>
+        <div class="row local">
+          <span class="hint">{t('settings.widgets.fromComputer')}</span>
+          <button class="secondary" onclick={() => installer.choose('zip')} disabled={installer.busy !== null}>
+            <FileZip size={15} weight="fill" /> {t('settings.widgets.zip')}
+          </button>
+          <button class="secondary" onclick={() => installer.choose('folder')} disabled={installer.busy !== null}>
+            <Folder size={15} weight="fill" /> {t('settings.widgets.folder')}
+          </button>
+        </div>
+        {#if !installer.libraryId}{@render installState()}{/if}
+      </div>
+
     {:else if section === 'media'}
       <h1>{t('settings.media.title')}</h1>
       <p class="intro">{t('settings.media.intro')}</p>
@@ -1313,6 +1446,21 @@
       <div class="card">
         <div class="row">
           <div class="text">
+            <div class="label">{t('settings.about.version')} {info.version}</div>
+            <div class="hint" class:warning={updateText.bad}>{updateText.text}</div>
+          </div>
+          {#if updates.status?.supported}
+            {#if updates.status.stage === 'ready'}
+              <button class="primary" onclick={() => updates.install()}>{t('settings.about.restart')}</button>
+            {:else}
+              <button class="secondary" disabled={updates.status.stage !== 'idle'} onclick={() => updates.check()}>
+                <ArrowClockwise size={15} weight="bold" /> {t('settings.about.check')}
+              </button>
+            {/if}
+          {/if}
+        </div>
+        <div class="row">
+          <div class="text">
             <div class="label">{t('settings.about.autoUpdate')}</div>
             <div class="hint">{t('settings.about.autoUpdateHint')}</div>
           </div>
@@ -1438,6 +1586,95 @@
   .actions {
     display: flex;
     gap: 8px;
+  }
+
+  .count {
+    margin-left: auto;
+    min-width: 18px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  .library {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .library .card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .picture {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 640 / 378;
+    overflow: hidden;
+    background: #0d0c0f;
+    color: var(--text-tertiary);
+  }
+
+  .picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .about-widget {
+    flex: 1;
+    padding: 12px 14px 0;
+  }
+
+  .card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 30px;
+    padding: 12px 14px;
+  }
+
+  .library .card > :global(.row) {
+    padding: 12px 14px;
+    border-top: 1px solid var(--divider);
+  }
+
+  .library .card > :global(.row.review-actions) {
+    padding-top: 0;
+    border-top: none;
+  }
+
+  .installed,
+  .loading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .installed {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .none {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .hint.warning,
+  .offline {
+    color: var(--danger);
   }
 
   .card {

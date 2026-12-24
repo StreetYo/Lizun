@@ -46,9 +46,10 @@
 <!--
   `sandbox="allow-scripts"` without `allow-same-origin` gives the widget an opaque origin:
   no access to the island page, its storage, or the Tauri IPC. A new frame is created for each
-  restart, because the bridge tells frames apart by their window, which survives navigation.
+  restart, because the bridge tells frames apart by their window, which survives navigation. An
+  update of the widget starts it over as well: its files and access may be others.
 -->
-{#key `${restarts} ${addresses}`}
+{#key `${restarts} ${widget.revision} ${addresses}`}
   {#if gaveUp}
     <div style:width="{widget.width}px"></div>
   {:else}

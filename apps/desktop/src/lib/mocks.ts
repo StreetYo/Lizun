@@ -80,6 +80,9 @@ const mockWidgetSettings: Record<string, Record<string, unknown>> = {};
 const mockBuiltInSettings = {
   'builtin:calendar': [
     { key: 'icsUrl', type: 'text', label: 'Calendar link or file', description: 'The secret iCal address of a Google, Outlook or iCloud calendar, or the path to an .ics file. It stays on this computer.', default: '', maxLength: 500, placeholder: 'https://…/basic.ics or C:\\…\\calendar.ics', file: { name: 'Calendar', extensions: ['ics'] } },
+    { key: 'events', type: 'toggle', label: 'Show events', description: 'Turn off for the dates alone.', default: true },
+    { key: 'view', type: 'select', label: 'View', description: 'How the calendar looks in the island.', default: 'week', options: [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'agenda', label: 'Upcoming events' }, { value: 'day', label: 'Today only' }] },
+    { key: 'hints', type: 'toggle', label: 'Hints on hover', description: "Point at an event's time to see how long until it starts or ends, and at its name to see it in full.", default: false },
     { key: 'endedToday', type: 'select', label: 'Events that ended today', description: 'Earlier days always show their events, dimmed.', default: 'dim', options: [{ value: 'dim', label: 'Show dimmed' }, { value: 'hide', label: 'Hide' }] },
     { key: 'refreshMinutes', type: 'number', label: 'Refresh every', description: 'Google updates the feed itself only every few hours. Files are read again as soon as they change.', default: 15, min: 5, max: 240, step: 5, unit: 'min' },
   ],
@@ -100,6 +103,8 @@ function mockCalendar(): unknown {
     { title: 'Lunch with Alex', location: '', start: at(0, hour + 2), end: at(0, hour + 3), allDay: false },
     { title: 'Weekly planning', location: '', start: at(1, 10), end: at(1, 11), allDay: false },
     { title: 'Dentist', location: '', start: at(3, 16, 30), end: at(3, 17), allDay: false },
+    { title: 'Flight to Lisbon', location: 'Terminal 2', start: at(9, 7, 40), end: at(9, 12), allDay: false },
+    { title: 'Quarterly review with the whole product team', location: '', start: at(9, 15), end: at(9, 16), allDay: false },
   ];
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return { configured: true, loading: false, events, error: null, updatedAt: Date.now(), timeZone };
@@ -109,9 +114,20 @@ let mockPending: { id: string } & Record<string, unknown> | null = null;
 const mockWidgetData = new Map<string, string>();
 
 function mockSettingsOf(widgetId: string): Record<string, unknown> {
-  const widget = mockWidgets.find((w) => w.id === widgetId);
-  const defaults = Object.fromEntries((widget?.settings ?? []).map((s) => [s.key, s.default]));
+  const builtIn = mockBuiltInSettings[widgetId as keyof typeof mockBuiltInSettings] as { key: string; default: unknown }[] | undefined;
+  const settings = builtIn ?? mockWidgets.find((w) => w.id === widgetId)?.settings ?? [];
+  const defaults = Object.fromEntries(settings.map((s) => [s.key, s.default]));
   return { ...defaults, ...mockWidgetSettings[widgetId] };
+}
+
+/** The library as the website serves it. */
+async function mockLibrary(): Promise<{ repository: string; picture: string | null; manifest: { id: string } & Record<string, unknown> }[]> {
+  const { default: catalog } = await import('../../../../site/widgets/catalog.json');
+  return catalog.widgets.map(({ repository, picture, manifest }) => ({
+    repository,
+    picture: picture ? `https://streetyo.github.io/Lizun/${picture}` : null,
+    manifest,
+  }));
 }
 
 export async function mockInvoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -154,7 +170,9 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     case 'widget_settings_built_in':
       return mockBuiltInSettings as T;
     case 'widget_settings_all':
-      return Object.fromEntries(mockWidgets.map((w) => [w.id, mockSettingsOf(w.id)])) as T;
+      return Object.fromEntries(
+        [...Object.keys(mockBuiltInSettings), ...mockWidgets.map((w) => w.id)].map((id) => [id, mockSettingsOf(id)]),
+      ) as T;
     case 'calendar_snapshot':
       return mockCalendar() as T;
     case 'widget_settings_set': {
@@ -167,8 +185,13 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       return mockSettingsOf((args as { widgetId: string }).widgetId) as T;
     case 'widgets_install_prepare': {
       // A link or path with "fail" in it shows the error path.
-      const source = args?.source as { url?: string; path?: string };
+      const source = args?.source as { id?: string; url?: string; path?: string };
       await new Promise((resolve) => setTimeout(resolve, 900));
+      const listed = source.id && (await mockLibrary()).find((widget) => widget.manifest.id === source.id);
+      if (listed) {
+        mockPending = { ...listed.manifest, source: 'user' };
+        return { token: 1, manifest: mockPending, origin: listed.repository, replaces: null, previousSource: null, sourceChanged: false } as T;
+      }
       if ((source.url ?? source.path ?? '').includes('fail')) {
         throw 'The manifest is invalid: unknown permission "files:write"';
       }
@@ -197,6 +220,16 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
         sourceChanged: previousSource !== null && !source.url,
       } as T;
     }
+    case 'widget_library':
+      return {
+        widgets: (await mockLibrary()).map((widget) => {
+          const installed = mockWidgets.some((other) => other.id === widget.manifest.id);
+          return { ...widget, state: installed ? 'installed' : 'available', asksForMore: false };
+        }),
+        error: null,
+      } as T;
+    case 'update_status':
+      return { supported: true, stage: 'idle', version: null, percent: null, checkedAt: startedAt, error: null } as T;
     case 'widgets_install_confirm': {
       const index = mockWidgets.findIndex((w) => w.id === mockPending?.id);
       if (mockPending) mockWidgets.splice(index < 0 ? mockWidgets.length : index, index < 0 ? 0 : 1, mockPending as never);

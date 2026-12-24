@@ -60,6 +60,8 @@ export interface WidgetManifest {
   /** Translations by language code. */
   locales?: Record<string, ManifestTexts>;
   source: 'bundled' | 'dev' | 'user';
+  /** Changes when the widget is installed anew, also with the same version. */
+  revision?: number;
 }
 
 /** The manifest with its texts in the current language, where it has them. */

@@ -517,7 +517,9 @@ a widget as a single page and change what it shows with scripts.
 
 ## Installing
 
-In Settings > Widgets > Add a widget:
+In Settings > Library, a card's Install button installs a widget from the
+[catalog](widget-catalog.md) right away. For any other widget, such as your own, use Other sources
+below the cards:
 
 - paste a GitHub link and press Install;
 - or choose a `.zip` archive or a widget folder on this computer, or drop one on the settings
@@ -527,11 +529,14 @@ Lizun downloads or copies the widget into a staging folder and checks it there: 
 must pass the rules above and the `entry` page must exist. A widget that fails shows the reason
 and is not installed. One that passes is shown with its author, origin, permissions and network
 access, and is installed only after the user presses Install. Why it works this way is in
-[ADR 0005](adr/0005-installing-widgets.md).
+[ADR 0005](adr/0005-installing-widgets.md), and how the library differs is in
+[ADR 0013](adr/0013-widget-library.md).
 
 The widget is put in `%APPDATA%\app.lizun.desktop\widgets\<id>\` and appears in the island
 right away. Installing a widget whose id is already installed replaces it (the button says
-Update); its settings and stored data are kept. The trash button next to an installed widget
+Update); its settings and stored data are kept, and the widget starts over with its new files.
+Widgets from the library are also updated by Lizun itself while the computer is idle, unless the
+new version asks for more access. The trash button next to an installed widget
 removes it, also keeping its settings and data for a later reinstall.
 
 Lizun remembers where each widget was installed from (in `widget-sources.json` next to the
@@ -574,7 +579,8 @@ manifest with each one: Settings shows it, and an update shows which version it 
 
 Widgets from private repositories cannot be installed.
 
-To let others find your widget, add it to the [widget catalog](widget-catalog.md).
+To let others find your widget, add it to the [widget catalog](widget-catalog.md), which also
+puts it in the library inside the app.
 
 Widgets that ship with Lizun live in `apps/desktop/bundled-widgets/` and are copied into the
 app's resources. They use the same SDK and sandbox as installed widgets and are listed with the
