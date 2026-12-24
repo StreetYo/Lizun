@@ -87,9 +87,13 @@ pub struct Preferences {
     /// With nothing to show, the mini island stays out with a pair of eyes that look around
     /// and blink, instead of going into the edge.
     pub idle_eyes: bool,
+    /// The eyes react to what goes on: they sleep, enjoy the music, wink and so on.
+    pub eye_moods: bool,
     pub auto_hide_delay_ms: u32,
     /// In auto-hide mode, show the mini island when a track starts, pauses or changes.
     pub show_on_media_change: bool,
+    /// In auto-hide mode, show the mini island when the eyes react to something.
+    pub show_on_eye_moods: bool,
     /// How long the cursor has to stay on the island (or the top edge while it is hidden)
     /// before it opens, so passing over it does not open it by accident.
     pub open_delay_ms: u32,
@@ -127,8 +131,10 @@ impl Default for Preferences {
             floating_panel: false,
             eyes_only: true,
             idle_eyes: true,
+            eye_moods: true,
             auto_hide_delay_ms: 1000,
             show_on_media_change: true,
+            show_on_eye_moods: true,
             open_delay_ms: 100,
             browser_media: true,
             browser_media_port: crate::browser::DEFAULT_PORT,
@@ -346,8 +352,10 @@ mod tests {
             floating_panel: true,
             eyes_only: false,
             idle_eyes: false,
+            eye_moods: false,
             auto_hide_delay_ms: 1500,
             show_on_media_change: false,
+            show_on_eye_moods: false,
             open_delay_ms: 400,
             browser_media: false,
             browser_media_port: 7000,
@@ -364,7 +372,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&hidden).unwrap(),
-            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"eyesOnly":false,"idleEyes":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"openDelayMs":400,"browserMedia":false,"browserMediaPort":7000,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
+            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"eyesOnly":false,"idleEyes":false,"eyeMoods":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"showOnEyeMoods":false,"openDelayMs":400,"browserMedia":false,"browserMediaPort":7000,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
         );
     }
 

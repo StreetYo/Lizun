@@ -374,6 +374,8 @@ export const island = {
 export const activity = {
   set: (activity: LiveActivity) => call<void>('activity.set', { activity }),
   clear: () => call<void>('activity.clear'),
+  /** Something went well: the eyes in the mini island are glad for a moment. */
+  celebrate: () => call<void>('activity.celebrate'),
 };
 
 /**

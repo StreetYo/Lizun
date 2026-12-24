@@ -427,8 +427,27 @@ How it is shown:
   (the island reloads widgets, for example after the tray tab was open), so a widget should set
   or clear it every time it starts.
 
-The To-do widget is an example: it shows the next open task and how many more are left, and
-has a setting to turn that off.
+### Something to be glad about
+
+`activity.celebrate()` makes the eyes in the mini island smile for a moment. Call it when the
+user has finished something: a task, a round of a timer, a daily goal.
+
+```js
+activity.celebrate().catch(() => {}); // versions before 0.1.6 do not know it
+```
+
+- With the island open, the eyes smile when it closes, if that is within ten seconds.
+- In "Hide after a delay" mode the mini island comes out for it, at most once in ten seconds,
+  unless the user has turned that off.
+- Nothing happens when the mini island shows something other than the eyes, or when the user has
+  turned off "Moods" or Windows' animations.
+
+The eyes also understand activities, whether or not they are shown: an activity whose `leading`
+icon turns into `check-circle` or `trophy`, or from a timer (`timer`, `hourglass`, `target`) into
+`coffee`, makes them glad, and while a timer runs they now and then look concentrated.
+
+The To-do widget is an example: it shows the next open task and how many more are left, has a
+setting to turn that off, and celebrates each finished task.
 
 ## Text input
 

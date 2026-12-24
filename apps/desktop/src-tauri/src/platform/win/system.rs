@@ -206,7 +206,22 @@ fn memory() -> Memory {
     Memory { total_bytes: status.ullTotalPhys, used_bytes: status.ullTotalPhys.saturating_sub(status.ullAvailPhys) }
 }
 
-fn battery() -> Option<Battery> {
+/// Idle and total time of all processors since Windows started, in units that only mean
+/// something next to each other.
+pub fn cpu_times() -> Option<(u64, u64)> {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::GetSystemTimes;
+
+    let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
+    // SAFETY: all three are writable.
+    unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.ok()?;
+    let ticks = |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+    // The kernel time includes the idle time.
+    Some((ticks(idle), ticks(kernel) + ticks(user)))
+}
+
+/// `None` on a computer without a battery.
+pub fn battery() -> Option<Battery> {
     let mut status = SYSTEM_POWER_STATUS::default();
     // SAFETY: `status` is writable.
     unsafe { GetSystemPowerStatus(&mut status) }.ok()?;

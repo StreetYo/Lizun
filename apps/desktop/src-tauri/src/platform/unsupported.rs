@@ -140,3 +140,19 @@ impl SystemSampler {
 pub fn idle_time() -> Option<std::time::Duration> {
     None
 }
+
+pub fn cpu_times() -> Option<(u64, u64)> {
+    None
+}
+
+pub fn battery() -> Option<crate::system_stats::Battery> {
+    None
+}
+
+pub fn mouse_in_island() -> Option<(f64, f64)> {
+    None
+}
+
+pub fn dragging() -> bool {
+    false
+}

@@ -40,6 +40,7 @@
   import { media } from '../lib/media.svelte';
   import { miniIsland, type MiniContent } from '../lib/miniIsland.svelte';
   import type { ActivityIcon, ActivityPart } from '../lib/widgets/activities.svelte';
+  import Eyes from './Eyes.svelte';
 
   /** Animations pause while the collapsed island is hidden behind the open panel. */
   let { active, width = $bindable(0) }: { active: boolean; width?: number } = $props();
@@ -110,8 +111,7 @@
      something at each end and a line of text in the middle. -->
 <div class="capsule" style:max-width="{CAPSULE_MAX_WIDTH}px" bind:clientWidth={width}>
   {#if shown?.content.kind === 'eyes'}
-    <!-- They pop in each time the mini island comes out, then now and then look aside and blink. -->
-    <div class="eyes" class:awake={active}><span></span><span></span></div>
+    <Eyes {active} />
   {:else if shown?.content.kind === 'media' && shown.nowPlaying}
     {@const { nowPlaying } = shown}
     {#if shown.artwork}
@@ -246,95 +246,6 @@
     }
     to {
       transform: scaleY(1);
-    }
-  }
-
-  /* With the capsule's padding the eyes make it 3.5 times as wide as it is high, like the logo. */
-  .eyes {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
-    width: 87px;
-    height: 100%;
-  }
-
-  .eyes span {
-    width: 7px;
-    height: 11px;
-    border-radius: 50%;
-    background: var(--text);
-  }
-
-  /* Pure CSS on the compositor, and only while the mini island is out. The look and the blinks
-   * run on cycles of different lengths, so they meet differently each time. */
-  .eyes.awake {
-    animation: look 17s cubic-bezier(0.45, 0, 0.2, 1) 2s infinite;
-  }
-
-  .eyes.awake span {
-    animation:
-      pop 0.42s ease-out backwards,
-      blink 11s linear infinite;
-  }
-
-  .eyes.awake span:nth-child(2) {
-    animation-delay: 0.07s, 0s;
-  }
-
-  @keyframes pop {
-    from {
-      scale: 0;
-    }
-    60% {
-      scale: 1.25;
-    }
-    to {
-      scale: 1;
-    }
-  }
-
-  @keyframes look {
-    0%,
-    28%,
-    56%,
-    100% {
-      translate: 0;
-    }
-    30%,
-    40% {
-      translate: -14px 0;
-    }
-    43%,
-    53% {
-      translate: 14px 0;
-    }
-  }
-
-  /* One blink, and later a double one. */
-  @keyframes blink {
-    0%,
-    35%,
-    36.2%,
-    88%,
-    89.2%,
-    90.2%,
-    91.4%,
-    100% {
-      transform: none;
-    }
-    35.6%,
-    88.6%,
-    90.8% {
-      transform: scaleY(0.08);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .eyes.awake,
-    .eyes.awake span {
-      animation: none;
     }
   }
 </style>

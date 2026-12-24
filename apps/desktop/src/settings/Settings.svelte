@@ -63,10 +63,12 @@
   const VISIBILITY: IslandVisibility[] = ['always', 'autoHide', 'hidden'];
   const SHAPES: MiniIslandShape[] = ['notch', 'pill'];
   /** What the mini island shows. With the eyes alone there is always something to show, so the
-   * second switch goes. */
-  const contentSwitches = $derived<('eyesOnly' | 'idleEyes')[]>(
-    preferences.value.eyesOnly ? ['eyesOnly'] : ['eyesOnly', 'idleEyes'],
-  );
+   * second switch goes; without any eyes the one for their moods does. */
+  const contentSwitches = $derived.by((): ('eyesOnly' | 'idleEyes' | 'eyeMoods')[] => {
+    const { eyesOnly, idleEyes } = preferences.value;
+    if (eyesOnly) return ['eyesOnly', 'eyeMoods'];
+    return idleEyes ? ['eyesOnly', 'idleEyes', 'eyeMoods'] : ['eyesOnly', 'idleEyes'];
+  });
 
   const builtIn = $derived([
     ...BUILT_IN_WIDGETS.map((widget) => ({ id: widget.id, ...builtInTexts(widget.texts) })),
@@ -265,6 +267,8 @@
       | 'floatingPanel'
       | 'eyesOnly'
       | 'idleEyes'
+      | 'eyeMoods'
+      | 'showOnEyeMoods'
       | 'clipboardHistory'
       | 'clipboardLimitEnabled'
       | 'autoUpdate'
@@ -1014,6 +1018,22 @@
                   onclick={() => toggle('showOnMediaChange')}
                 ><span></span></button>
               </div>
+              {#if contentSwitches.includes('eyeMoods') && preferences.value.eyeMoods}
+                <div class="row">
+                  <div class="text">
+                    <div class="label">{t('settings.general.showOnEyeMoods')}</div>
+                    <div class="hint">{t('settings.general.showOnEyeMoodsHint')}</div>
+                  </div>
+                  <button
+                    class="switch"
+                    class:on={preferences.value.showOnEyeMoods}
+                    role="switch"
+                    aria-checked={preferences.value.showOnEyeMoods}
+                    aria-label={t('settings.general.showOnEyeMoods')}
+                    onclick={() => toggle('showOnEyeMoods')}
+                  ><span></span></button>
+                </div>
+              {/if}
             </div>
           {/if}
         {/each}

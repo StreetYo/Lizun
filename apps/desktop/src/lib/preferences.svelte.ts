@@ -35,10 +35,14 @@ export interface Preferences {
   eyesOnly: boolean;
   /** With nothing to show, the mini island stays out with eyes that look around and blink. */
   idleEyes: boolean;
+  /** The eyes react to what goes on (see lib/eyes.svelte.ts). */
+  eyeMoods: boolean;
   /** How long the mini island stays in "hide after a delay" mode (200–10000 ms). */
   autoHideDelayMs: number;
   /** In "hide after a delay" mode, show the mini island when a track starts, pauses or changes. */
   showOnMediaChange: boolean;
+  /** In "hide after a delay" mode, show the mini island when the eyes react to something. */
+  showOnEyeMoods: boolean;
   /** How long the cursor has to stay on the island before it opens (0–2000 ms). */
   openDelayMs: number;
   /** Accept media from the Lizun browser extension. */
@@ -72,8 +76,10 @@ const DEFAULTS: Preferences = {
   floatingPanel: false,
   eyesOnly: true,
   idleEyes: true,
+  eyeMoods: true,
   autoHideDelayMs: 1000,
   showOnMediaChange: true,
+  showOnEyeMoods: true,
   openDelayMs: 100,
   browserMedia: true,
   browserMediaPort: 6869,

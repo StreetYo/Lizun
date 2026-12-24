@@ -1,5 +1,6 @@
 mod calendar;
 mod clipboard;
+mod eyes;
 mod file_tray;
 mod hotkeys;
 mod http;
@@ -45,6 +46,7 @@ pub fn run() {
         .manage(widget_storage::Writes::default())
         .manage(widget_apps::Background::default())
         .manage(system_stats::Sampler::default())
+        .manage(eyes::Eyes::default())
         .invoke_handler(tauri::generate_handler![
             island::island_set_hit_region,
             island::island_keyboard,
@@ -61,6 +63,7 @@ pub fn run() {
             clipboard::clipboard_copy,
             clipboard::clipboard_remove,
             clipboard::clipboard_clear,
+            eyes::eyes_watch,
             file_tray::file_tray_allow,
             file_tray::file_tray_existing,
             hotkeys::hotkeys_check,
@@ -111,6 +114,7 @@ pub fn run() {
             island::setup(app)?;
             system_tray::setup(app)?;
             media::start(app.handle());
+            eyes::start(app.handle());
             let preferences = preferences::current(app.handle());
             hotkeys::start(app.handle(), &preferences.hotkeys);
             browser::start(app.handle(), preferences.browser_media, preferences.browser_media_port);

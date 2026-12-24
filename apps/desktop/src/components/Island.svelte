@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { debug, frameStats } from '../lib/debug';
+  import { eyes } from '../lib/eyes.svelte';
   import { fileTray } from '../lib/fileTray.svelte';
   import { keyboard } from '../lib/keyboard.svelte';
   import {
@@ -54,11 +55,17 @@
   /** Set while the panel closes into the mini island; the hide delay starts once it is there. */
   let peekAfterClose = false;
 
-  /** In "hide after a delay" mode, shows the mini island for the configured time. */
-  function peek(): void {
+  /** When the mini island goes back into the edge, as far as is known. */
+  let peekUntil = 0;
+
+  /** In "hide after a delay" mode, shows the mini island for the configured time, or longer when
+   * the eyes need more for what they have to show. */
+  function peek(ms = 0): void {
+    const now = performance.now();
+    peekUntil = Math.max(peekUntil, now + ms, now + preferences.value.autoHideDelayMs);
     peeking = true;
     clearTimeout(peekTimer);
-    peekTimer = setTimeout(() => (peeking = false), preferences.value.autoHideDelayMs);
+    peekTimer = setTimeout(() => (peeking = false), peekUntil - now);
   }
 
   /** The closed island is pulled into the top edge (zero height) when it has nothing to show or
@@ -69,8 +76,15 @@
     // Stay in the edge until the setting is known, so "Hidden" never flashes the island.
     if (!preferences.loaded || !miniIsland.content) return true;
     const visibility = preferences.value.islandVisibility;
-    return visibility === 'hidden' || (visibility === 'autoHide' && !peeking);
+    if (visibility === 'autoHide') return !peeking && !(eyes.eager && preferences.value.showOnEyeMoods);
+    return visibility === 'hidden';
   });
+
+  eyes.attach(() => {
+    if (miniIsland.content?.kind !== 'eyes') return 'nowhere';
+    if (mode !== 'collapsed') return 'open';
+    return concealed ? 'edge' : 'out';
+  }, peek);
 
   // What brings the mini island out: files added to the tray, a widget's activity coming up
   // and, unless turned off in the settings, a new track, play or pause. A widget updating its
@@ -86,7 +100,7 @@
     void trayActivity;
     void widgetActivity;
     void preferences.value.islandVisibility;
-    untrack(peek);
+    untrack(() => peek());
   });
 
   $effect(() => {
@@ -375,6 +389,7 @@
         dropZone = null;
         if (zone === 'tray') {
           void fileTray.add(paths);
+          eyes.react('joy');
           setMode('expanded');
           tab = 'tray';
           closeSoon();
@@ -414,7 +429,10 @@
   onpointerenter={pointerEnter}
   onpointerleave={pointerLeave}
   onpointermove={() => clearTimeout(closeTimer)}
-  onpointerdown={() => void keyboard.set(false)}
+  onpointerdown={() => {
+    void keyboard.set(false);
+    if (mode === 'collapsed') eyes.poke();
+  }}
   role="region"
   aria-label="Lizun"
 >

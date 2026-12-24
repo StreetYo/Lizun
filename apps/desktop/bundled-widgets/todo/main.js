@@ -105,6 +105,7 @@ function render() {
         task.done = !task.done;
         save();
         render();
+        if (task.done) activity.celebrate().catch((error) => console.warn('could not celebrate', error));
       });
 
       const label = document.createElement('span');

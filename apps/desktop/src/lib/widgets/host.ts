@@ -5,6 +5,7 @@
  * manifest before anything is done on its behalf.
  */
 import { debug } from '../debug';
+import { eyes } from '../eyes.svelte';
 import { i18n } from '../i18n.svelte';
 import { keyboard } from '../keyboard.svelte';
 import { media, type MediaCommand } from '../media.svelte';
@@ -169,6 +170,7 @@ const METHODS: Record<string, { permission?: string; handler: Handler }> = {
     handler: ({ widget }, params) => activities.set(widget.id, parseActivity(params.activity)),
   },
   'activity.clear': { permission: 'activity', handler: ({ widget }) => activities.clear(widget.id) },
+  'activity.celebrate': { permission: 'activity', handler: () => eyes.react('joy') },
   // Sent by the SDK when a text field in the widget gains or loses focus; needs no permission,
   // but the keyboard is only handed to a widget the user is working with (see `mayTakeKeyboard`).
   'keyboard.set': {

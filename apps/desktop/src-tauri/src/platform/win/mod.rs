@@ -15,9 +15,10 @@ pub use clipboard::{
 pub use hotkeys::{HotkeyListener, spawn_hotkey_listener};
 pub use media::{MediaController, spawn_media_watcher};
 pub use secrets::{protect, unprotect};
-pub use system::SystemSampler;
+pub use system::{SystemSampler, battery, cpu_times};
 pub use window::{
-    on_deactivated, prepare_island_window, release_keyboard, set_hit_region, show_without_activation, take_keyboard,
+    dragging, mouse_in_island, on_deactivated, prepare_island_window, release_keyboard, set_hit_region,
+    show_without_activation, take_keyboard,
 };
 
 /// Opens the folder in Explorer.

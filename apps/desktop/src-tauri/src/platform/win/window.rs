@@ -212,6 +212,37 @@ unsafe fn set_no_activate(hwnd: HWND, on: bool) {
     }
 }
 
+/// Where the mouse is from the island window's corner, in logical pixels.
+pub fn mouse_in_island() -> Option<(f64, f64)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::Graphics::Gdi::ScreenToClient;
+    use windows::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+
+    let hwnd = HWND(ISLAND.load(Ordering::Relaxed) as *mut _);
+    let mut at = POINT::default();
+    // SAFETY: `at` is writable; a window that is gone makes the calls fail.
+    unsafe {
+        GetCursorPos(&mut at).ok()?;
+        if !ScreenToClient(hwnd, &mut at).as_bool() {
+            return None;
+        }
+        let scale = f64::from(GetDpiForWindow(hwnd)) / 96.0;
+        (scale > 0.0).then(|| (f64::from(at.x) / scale, f64::from(at.y) / scale))
+    }
+}
+
+/// Whether something is being dragged with its picture under the mouse, as Explorer and most
+/// programs do with files. Windows draws the picture in a window of its own for as long as the
+/// drag lasts, which is the only sign of a drag that has not reached one of our windows.
+pub fn dragging() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindowVisible};
+    use windows::core::w;
+
+    // SAFETY: the class name is a constant; the window is only asked whether it is visible.
+    unsafe { FindWindowW(w!("SysDragImage"), None).is_ok_and(|picture| IsWindowVisible(picture).as_bool()) }
+}
+
 /// Clips the window to the given rectangles. Outside the region Windows routes mouse input to
 /// the windows underneath, which gives per-shape click-through without polling the cursor.
 pub fn set_hit_region(window: &WebviewWindow, rects: &[Rect], scale: f64) -> tauri::Result<()> {
