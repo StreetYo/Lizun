@@ -174,6 +174,7 @@
       "about": "About"
     },
     "seconds": "s",
+    "pixels": "{count} px",
     "errors": {
       "save": "Could not save the setting: {error}",
       "saveOrder": "Could not save the order: {error}",
@@ -207,6 +208,11 @@
       "showOnMusicHint": "The mini island appears when a track starts, pauses or changes.",
       "showOnEyeMoods": "Show when the eyes react",
       "showOnEyeMoodsHint": "The mini island appears when the eyes have something to react to: you copied something, a timer ended or an event is about to start.",
+      "makeWay": "Make way for the pointer",
+      "makeWayHint": "The mini island hides when the pointer comes near, so you can click what is behind it.",
+      "makeWayDistance": "Distance",
+      "makeWayDistanceHint": "The island hides as soon as the pointer is in the half circle. At 0, only once it is on the island itself.",
+      "makeWayDemo": "Your screen with the half circle in which the mini island hides",
       "edgeNote": "In every mode, point at the top edge of the screen to open the island.",
       "shape": "Mini island shape",
       "notch": "Notch",

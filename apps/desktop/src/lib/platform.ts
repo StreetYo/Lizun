@@ -14,7 +14,12 @@ export function invoke<T>(command: string, args?: Record<string, unknown>): Prom
 }
 
 export async function listen<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
-  if (!isTauri) return () => {};
+  if (!isTauri) {
+    // The fake backend sends its events through the window.
+    const heard = (e: Event) => handler((e as CustomEvent<T>).detail);
+    window.addEventListener(event, heard);
+    return () => window.removeEventListener(event, heard);
+  }
   return tauriListen<T>(event, (e) => handler(e.payload));
 }
 

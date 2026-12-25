@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount, tick as settled, untrack } from 'svelte';
+  import { innerWidth as pageWidth } from 'svelte/reactivity/window';
   import { agents } from '../lib/agents.svelte';
   import { debug, frameStats } from '../lib/debug';
   import { eyes } from '../lib/eyes.svelte';
   import { fileTray } from '../lib/fileTray.svelte';
   import { keyboard } from '../lib/keyboard.svelte';
+  import { MOUSE_NEAR, mouseZone } from '../lib/makeWay';
   import {
     CLOSE_DELAY_MS,
     COLLAPSED_HEIGHT,
@@ -35,6 +37,7 @@
     CONTENT_OUT_SPRING,
     CONTENT_SCALE_IN_SPRING,
     HIDE_SPRING,
+    MAKE_WAY_SPRING,
     OPEN_SPRING,
     Spring,
     type SpringParams,
@@ -75,13 +78,16 @@
     peekTimer = setTimeout(() => (peeking = false), peekUntil - now);
   }
 
-  /** The closed island is pulled into the top edge (zero height) when it has nothing to show or
-   * when the settings hide it. Pointing at the edge still opens it, and it then grows straight
-   * out of the edge without showing the mini island. */
+  /** The mouse is near the mini island, which stays in the edge until the mouse has gone. */
+  let makingWay = $state(false);
+
+  /** The closed island is pulled into the top edge (zero height) when it has nothing to show, when
+   * the settings hide it or while it makes way for the mouse. Pointing at the edge still opens it,
+   * and it then grows straight out of the edge without showing the mini island. */
   const concealed = $derived.by(() => {
     if (mode !== 'collapsed') return false;
     // Stay in the edge until the setting is known, so "Hidden" never flashes the island.
-    if (!preferences.loaded || !miniIsland.content) return true;
+    if (!preferences.loaded || !miniIsland.content || makingWay) return true;
     const visibility = preferences.value.islandVisibility;
     if (visibility === 'autoHide') {
       return !peeking && !agents.question && !agents.announced && !(eyes.eager && preferences.value.showOnEyeMoods);
@@ -95,10 +101,11 @@
     return concealed ? 'edge' : 'out';
   }, peek);
 
-  // What an agent said stays for a while, and for a user who is away until they are back.
+  // What an agent said stays for a while, not counting the time it cannot be seen because the
+  // user is away or has the mouse there.
   $effect(() => {
     const notice = agents.announced;
-    if (!notice || eyes.senses.away) return;
+    if (!notice || eyes.senses.away || makingWay) return;
     const timer = setTimeout(() => (agents.announced = null), NOTICE_MS[notice.event]);
     return () => clearTimeout(timer);
   });
@@ -130,6 +137,25 @@
   const pill = $derived(preferences.value.miniIslandShape === 'pill');
   const floating = $derived(pill && preferences.value.floatingPanel);
 
+  const miniWidth = $derived(Math.max(CAPSULE_MIN_WIDTH, Math.ceil(capsuleWidth)));
+
+  /** Where the mini island makes way for the mouse; null while it does not. */
+  const makeWayZone = $derived.by(() => {
+    const { makeWay, makeWayDistance, islandVisibility } = preferences.value;
+    if (!preferences.loaded || !makeWay || islandVisibility === 'hidden' || mode !== 'collapsed') return null;
+    return mouseZone((pageWidth.current ?? 0) / 2, miniWidth, pill, makeWayDistance);
+  });
+
+  $effect(() => {
+    if (!makeWayZone) makingWay = false;
+    watchMouse();
+  });
+
+  /** Asks the core to tell when the mouse comes and goes; it says at once where it is now. */
+  function watchMouse(): void {
+    invoke('island_watch_mouse', { zone: makeWayZone }).catch((err) => console.warn('mouse', err));
+  }
+
   /** The pill-shaped mini island floats just below the top edge, rounded all round. As the
    * island opens it rises into the edge, unless the open island is set to float too. */
   const target: IslandSize = $derived.by(() => {
@@ -139,7 +165,7 @@
     if (mode === 'expanded') return { ...panelSize, ...open };
     if (mode === 'dropping') return { ...DROP_SIZE, ...open };
     if (mode === 'asking') return { ...questionSize, ...open };
-    const width = Math.max(CAPSULE_MIN_WIDTH, Math.ceil(capsuleWidth));
+    const width = miniWidth;
     const radius = pill ? COLLAPSED_HEIGHT / 2 : COLLAPSED_RADIUS;
     const topRadius = pill ? radius : 0;
     // Going into the edge it narrows while it rises, and comes back out the same way.
@@ -221,6 +247,8 @@
     timestamps.push(now);
     const still = [...shape, ...layers].map((part) => part.step(dt)).every(Boolean);
     render();
+    // Clicks reach what is behind as soon as nothing is left to see.
+    if (concealed && !onlyEdge && height.value < 1) updateRegion();
     if (still) {
       frameRequest = 0;
       lastTime = 0;
@@ -236,6 +264,9 @@
     }
   }
 
+  /** Whether the input region is down to the strip along the top edge. */
+  let onlyEdge = false;
+
   /** Input region, which also clips what is drawn: it covers both the current and the target
    * size so animations are never cut off, plus room for the shadow (or a small hover margin
    * when flat). Only once the island has fully retracted into the edge does it shrink to the
@@ -244,7 +275,8 @@
     const w = Math.max(width.value, target.width);
     const h = Math.max(height.value, target.height);
     const offset = Math.max(top.value, target.top);
-    if (concealed && h < 1) {
+    onlyEdge = concealed && h < 1;
+    if (onlyEdge) {
       setHitRegion([
         {
           x: Math.floor((window.innerWidth - PILL_WIDTH) / 2 - HOVER_MARGIN),
@@ -270,7 +302,9 @@
   }
 
   $effect(() => {
-    const params = mode !== 'collapsed' ? OPEN_SPRING : concealed ? HIDE_SPRING : CLOSE_SPRING;
+    // A panel that closes near the mouse takes its time.
+    const hide = makingWay && isMini() ? MAKE_WAY_SPRING : HIDE_SPRING;
+    const params = mode !== 'collapsed' ? OPEN_SPRING : concealed ? hide : CLOSE_SPRING;
     width.setTarget(target.width, params);
     height.setTarget(target.height, params);
     radius.setTarget(target.radius, params);
@@ -286,7 +320,7 @@
   $effect(() => {
     const showLive = mode === 'collapsed' && !concealed;
     if (showLive) live.show(true, 1, CONTENT_IN_SPRING, CONTENT_SCALE_IN_SPRING);
-    else if (concealed) live.show(false, LIVE_HIDDEN_SCALE, CONTENT_HIDE_SPRING);
+    else if (concealed) live.show(false, LIVE_HIDDEN_SCALE, makingWay ? MAKE_WAY_SPRING : CONTENT_HIDE_SPRING);
     else live.show(false, 1, CONTENT_OUT_SPRING);
     for (const [layer, shown] of [
       [panel, mode === 'expanded'],
@@ -318,6 +352,8 @@
   let openTimer: ReturnType<typeof setTimeout> | undefined;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   let hovering = false;
+  /** Whether the pointer was at the very top of the screen when it was last seen. */
+  let atEdge = false;
 
   // While a widget's text field has the keyboard the island stays open, even if the cursor
   // leaves; once the keyboard is released it closes unless the cursor is over it.
@@ -470,19 +506,42 @@
 
   /** The island opens only once the cursor has stayed on it for the configured time; leaving
    * earlier cancels it, so passing over the top edge does not open it by accident. */
-  function pointerEnter(): void {
+  function openSoon(): void {
+    clearTimeout(openTimer);
+    openTimer = setTimeout(() => {
+      if (agents.question && !putOff) showQuestion();
+      else setMode('expanded');
+    }, preferences.value.openDelayMs);
+  }
+
+  /** Whether the pointer here opens the closed island. When the mini island makes way for the
+   * mouse, only the very edge does, where there is little else to click, and a finger, which
+   * touches what it means. A panel that is still closing is wanted back. */
+  function opens(event: PointerEvent): boolean {
+    return !preferences.value.makeWay || atEdge || event.pointerType === 'touch' || !isMini();
+  }
+
+  /** Whether the closed island is down to the mini island, or nearly. */
+  const isMini = () => height.value < COLLAPSED_HEIGHT + 8;
+
+  function pointerEnter(event: PointerEvent): void {
     hovering = true;
+    atEdge = event.clientY < HOT_ZONE_HEIGHT;
     clearTimeout(closeTimer);
-    if (mode === 'collapsed') {
-      openTimer = setTimeout(() => {
-        if (agents.question && !putOff) showQuestion();
-        else setMode('expanded');
-      }, preferences.value.openDelayMs);
-    }
+    if (mode === 'collapsed' && opens(event)) openSoon();
+  }
+
+  function pointerMove(event: PointerEvent): void {
+    clearTimeout(closeTimer);
+    const before = atEdge;
+    atEdge = event.clientY < HOT_ZONE_HEIGHT;
+    if (mode !== 'collapsed' || atEdge === before || !preferences.value.makeWay) return;
+    if (atEdge) openSoon();
+    else if (!opens(event)) clearTimeout(openTimer);
   }
 
   function pointerLeave(): void {
-    hovering = false;
+    hovering = atEdge = false;
     clearTimeout(openTimer);
     if (mode === 'asking' || (mode === 'expanded' && !keyboard.held)) closeTimer = setTimeout(() => setMode('collapsed'), CLOSE_DELAY_MS);
   }
@@ -548,6 +607,12 @@
 
     let stopShortcut = () => {};
     void listen('hotkeys://toggle-island', toggleFromShortcut).then((stop) => (stopShortcut = stop));
+    let stopMouse = () => {};
+    void listen<boolean>(MOUSE_NEAR, (near) => (makingWay = near && makeWayZone !== null)).then((stop) => {
+      stopMouse = stop;
+      // The first answer may have come before anyone listened.
+      watchMouse();
+    });
     let stopPictures = () => {};
     void listen<{ widgetId: string; waitMs: number; token: number }>('agents://picture', ({ widgetId, waitMs, token }) => {
       photograph(widgetId, waitMs, token).catch((err) => {
@@ -562,6 +627,7 @@
     return () => {
       stopListening();
       stopShortcut();
+      stopMouse();
       stopPictures();
       window.removeEventListener('lizun:drag-out-finished', closeSoon);
     };
@@ -578,7 +644,7 @@
   class="hover-root"
   onpointerenter={pointerEnter}
   onpointerleave={pointerLeave}
-  onpointermove={() => clearTimeout(closeTimer)}
+  onpointermove={pointerMove}
   onpointerdown={() => {
     void keyboard.set(false);
     if (mode === 'collapsed') eyes.poke();

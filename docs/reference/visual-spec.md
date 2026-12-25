@@ -22,7 +22,8 @@ The Tray tab keeps the width of the widgets tab.
 - **Close:** ~0.3 s, no visible bounce (critically damped).
 - **Content:** blurred and faded while the shape grows, sharp ~0.5 s after the start; on close it
   blurs out immediately.
-- Hover opens after ~0.1 s.
+- Hover opens after ~0.1 s. In Lizun only the top edge does, unless the mini island is set not to
+  make way for the mouse ([ADR 0017](../adr/0017-making-way-for-the-mouse.md)).
 
 ## Colors
 

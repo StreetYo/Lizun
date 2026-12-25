@@ -59,6 +59,7 @@
   import { widgetLibrary, type LibraryWidget } from '../lib/widgets/library.svelte';
   import { localized, type SettingSpec, type SettingValue, type WidgetManifest } from '../lib/widgets/registry.svelte';
   import { widgetSettings, type SettingsOwner } from '../lib/widgets/settings.svelte';
+  import MakeWayDemo from './MakeWayDemo.svelte';
 
   const SECTIONS = ['general', 'shortcuts', 'media', 'widgets', 'library', 'agents', 'clipboard', 'about'] as const;
   type Section = (typeof SECTIONS)[number];
@@ -251,6 +252,22 @@
     }
   }
 
+  /** How close the mouse may come; it matches src-tauri/src/preferences.rs. */
+  const MAKE_WAY_DISTANCE = { min: 0, max: 400 };
+  /** Where the slider is while it is being moved; it is saved when it is let go. */
+  let slidingTo = $state<number | null>(null);
+  const makeWayDistance = $derived(slidingTo ?? preferences.value.makeWayDistance);
+
+  async function saveMakeWayDistance(): Promise<void> {
+    error = null;
+    try {
+      await preferences.update({ makeWayDistance });
+    } catch (err) {
+      error = t('settings.errors.save', { error: String(err) });
+    }
+    slidingTo = null;
+  }
+
   /** Allowed port range; it matches src-tauri/src/preferences.rs. */
   const PORTS = { min: 1024, max: 65535 };
 
@@ -261,6 +278,7 @@
       | 'agentNotices'
       | 'showOnMediaChange'
       | 'floatingPanel'
+      | 'makeWay'
       | 'eyesOnly'
       | 'idleEyes'
       | 'eyeMoods'
@@ -1074,6 +1092,53 @@
           {/if}
         {/each}
       </div>
+      {#if preferences.value.islandVisibility !== 'hidden'}
+        <div class="card make-way">
+          <div class="row">
+            <div class="text">
+              <div class="label">{t('settings.general.makeWay')}</div>
+              <div class="hint">{t('settings.general.makeWayHint')}</div>
+            </div>
+            <button
+              class="switch"
+              class:on={preferences.value.makeWay}
+              role="switch"
+              aria-checked={preferences.value.makeWay}
+              aria-label={t('settings.general.makeWay')}
+              onclick={() => toggle('makeWay')}
+            ><span></span></button>
+          </div>
+          {#if preferences.value.makeWay}
+            <div class="sub">
+              <div class="row">
+                <label class="text" for="make-way-distance">
+                  <span class="label">{t('settings.general.makeWayDistance')}</span>
+                  <span class="hint">{t('settings.general.makeWayDistanceHint')}</span>
+                </label>
+                <span class="unit distance">{t('settings.pixels', { count: makeWayDistance })}</span>
+              </div>
+              <div class="demo">
+                <input
+                  id="make-way-distance"
+                  type="range"
+                  min={MAKE_WAY_DISTANCE.min}
+                  max={MAKE_WAY_DISTANCE.max}
+                  step="10"
+                  value={makeWayDistance}
+                  aria-valuetext={t('settings.pixels', { count: makeWayDistance })}
+                  oninput={(event) => (slidingTo = event.currentTarget.valueAsNumber)}
+                  onchange={saveMakeWayDistance}
+                />
+                <MakeWayDemo
+                  distance={makeWayDistance}
+                  pill={preferences.value.miniIslandShape === 'pill'}
+                  label={t('settings.general.makeWayDemo')}
+                />
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/if}
       <p class="note">{t('settings.general.edgeNote')}</p>
 
       <h2>{t('settings.general.shape')}</h2>
@@ -2205,6 +2270,27 @@
 
   .outdated {
     margin-bottom: 12px;
+  }
+
+  .make-way {
+    margin-top: 12px;
+  }
+
+  .make-way .distance {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .demo {
+    display: grid;
+    gap: 12px;
+    padding: 0 14px 14px;
+  }
+
+  .demo input {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent);
   }
 
   .outdated .buttons {

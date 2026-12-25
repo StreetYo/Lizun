@@ -44,6 +44,8 @@ pub enum MiniIslandShape {
 pub const AUTO_HIDE_DELAY_MS: std::ops::RangeInclusive<u32> = 200..=10_000;
 /// Allowed range for how long the cursor has to stay on the island before it opens.
 pub const OPEN_DELAY_MS: std::ops::RangeInclusive<u32> = 0..=2_000;
+/// Allowed range for how close the mouse may come before the mini island makes way.
+pub const MAKE_WAY_DISTANCE: std::ops::RangeInclusive<u32> = 0..=400;
 /// Ports for Lizun's own servers; those below 1024 are for system services.
 pub const SERVER_PORTS: std::ops::RangeInclusive<u16> = 1024..=65_535;
 /// Allowed range for how long clipboard history entries stay, in hours; 0 keeps them for good.
@@ -97,6 +99,12 @@ pub struct Preferences {
     /// How long the cursor has to stay on the island (or the top edge while it is hidden)
     /// before it opens, so passing over it does not open it by accident.
     pub open_delay_ms: u32,
+    /// The mini island goes into the edge while the mouse is near, so that what is behind it can
+    /// be clicked. Only the top edge itself opens the island then.
+    pub make_way: bool,
+    /// How close the mouse has to come for that: the radius, in logical pixels, of a half circle
+    /// around the middle of the mini island. On the mini island itself is always close enough.
+    pub make_way_distance: u32,
     /// Accept media from the Lizun browser extension.
     pub browser_media: bool,
     /// Port the extension connects to; its popup must show the same one.
@@ -142,6 +150,8 @@ impl Default for Preferences {
             show_on_media_change: true,
             show_on_eye_moods: true,
             open_delay_ms: 100,
+            make_way: true,
+            make_way_distance: 80,
             browser_media: true,
             browser_media_port: crate::browser::DEFAULT_PORT,
             agents: false,
@@ -169,6 +179,7 @@ impl Preferences {
         self.auto_hide_delay_ms =
             self.auto_hide_delay_ms.clamp(*AUTO_HIDE_DELAY_MS.start(), *AUTO_HIDE_DELAY_MS.end());
         self.open_delay_ms = self.open_delay_ms.clamp(*OPEN_DELAY_MS.start(), *OPEN_DELAY_MS.end());
+        self.make_way_distance = self.make_way_distance.min(*MAKE_WAY_DISTANCE.end());
         self.browser_media_port = self.browser_media_port.clamp(*SERVER_PORTS.start(), *SERVER_PORTS.end());
         self.agent_port = self.agent_port.clamp(*SERVER_PORTS.start(), *SERVER_PORTS.end());
         self.clipboard_lifetime_hours = self.clipboard_lifetime_hours.min(*CLIPBOARD_LIFETIME_HOURS.end());
@@ -368,6 +379,8 @@ mod tests {
             show_on_media_change: false,
             show_on_eye_moods: false,
             open_delay_ms: 400,
+            make_way: false,
+            make_way_distance: 200,
             browser_media: false,
             browser_media_port: 7000,
             agents: true,
@@ -386,7 +399,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&hidden).unwrap(),
-            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"eyesOnly":false,"idleEyes":false,"eyeMoods":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"showOnEyeMoods":false,"openDelayMs":400,"browserMedia":false,"browserMediaPort":7000,"agents":true,"agentPort":7001,"agentNotices":false,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
+            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"eyesOnly":false,"idleEyes":false,"eyeMoods":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"showOnEyeMoods":false,"openDelayMs":400,"makeWay":false,"makeWayDistance":200,"browserMedia":false,"browserMediaPort":7000,"agents":true,"agentPort":7001,"agentNotices":false,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
         );
     }
 

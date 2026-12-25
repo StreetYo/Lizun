@@ -24,6 +24,8 @@ export const OPEN_SPRING = spring(0.5, 0.35);
 export const CLOSE_SPRING = spring(0.4, 0.2);
 /** The mini island going into the top edge: no bounce, there is nothing to bounce against. */
 export const HIDE_SPRING = spring(0.42);
+/** The mini island making way for the mouse: gone before the user gets to click. */
+export const MAKE_WAY_SPRING = spring(0.16);
 
 // Content: it fades in and sharpens a little behind the shape, and goes at once.
 export const CONTENT_IN_SPRING = spring(0.45);

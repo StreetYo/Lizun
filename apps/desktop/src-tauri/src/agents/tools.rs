@@ -20,7 +20,7 @@ use crate::widgets::{self, InstalledWidget};
 
 /// Handed to the agent when it connects, followed by what it has not set up yet.
 const INSTRUCTIONS: &str = "Lizun is a \"dynamic island\" for the desktop: a black panel at the top of the user's screen \
-that opens on hover and holds widgets. With these tools you make widgets for it: small web pages in a sandboxed frame.
+that opens when the user points at the top edge and holds widgets. With these tools you make widgets for it: small web pages in a sandboxed frame.
 
 When the user asks for a widget (or for something that should live in Lizun or the island):
 1. Read widget_guide first. It has the manifest format, the SDK, a starter and the limits that surprise people.
@@ -287,8 +287,8 @@ fn install(app: &AppHandle, agent: &str, path: &str) -> Answer {
             Err(format!("The user did not answer whether to install \"{name}\". Ask them whether they still want it before you try again."))
         }
         question::Answer::NotYet => Err(format!(
-            "The user has not answered yet. The question about \"{name}\" is in the Lizun island at the top of the screen (hovering \
-             it shows the question again) and stays there for about ten minutes. Tell the user, then call widget_install again with the \
+            "The user has not answered yet. The question about \"{name}\" is in the Lizun island at the top of the screen (pointing at \
+             the very top edge shows the question again) and stays there for about ten minutes. Tell the user, then call widget_install again with the \
              same path to go on waiting."
         )),
     }

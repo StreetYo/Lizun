@@ -1,6 +1,7 @@
 /** Fake backend for previewing the island in a plain browser. */
 
 import type { AgentNotice } from './agents.svelte';
+import { isNear, MOUSE_NEAR, type MouseZone } from './makeWay';
 
 function sampleArtwork(): string {
   const canvas = document.createElement('canvas');
@@ -32,6 +33,8 @@ let mockPreferences: unknown = {
   showOnMediaChange: true,
   showOnEyeMoods: true,
   openDelayMs: 100,
+  makeWay: true,
+  makeWayDistance: 80,
   browserMedia: true,
   browserMediaPort: 6869,
   agents: false,
@@ -172,6 +175,12 @@ async function mockLibrary(): Promise<{ repository: string; picture: string | nu
   }));
 }
 
+/** Like src-tauri/src/make_way.rs, for the mouse in this page. */
+let mouseZone: MouseZone | null = null;
+window.addEventListener('pointermove', ({ clientX, clientY }) => {
+  if (mouseZone) window.dispatchEvent(new CustomEvent(MOUSE_NEAR, { detail: isNear(mouseZone, clientX, clientY) }));
+});
+
 export async function mockInvoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   switch (command) {
     case 'preferences_get':
@@ -302,6 +311,9 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       return [] as T;
     case 'browser_media_status':
       return { enabled: true, port: 6869, listening: true, error: null, browsers: [] } as T;
+    case 'island_watch_mouse':
+      mouseZone = args?.zone as MouseZone | null;
+      return undefined as T;
     case 'agents_status':
       return { enabled: true, port: 6870, listening: true, error: null, agents: [{ name: 'Claude Code', at: startedAt, missing: ['notices'] }, { name: 'Codex', at: null, missing: [] }] } as T;
     case 'agents_notices': {

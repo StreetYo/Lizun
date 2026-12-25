@@ -9,6 +9,7 @@ mod i18n;
 mod ics;
 mod island;
 mod local_server;
+mod make_way;
 mod media;
 mod platform;
 mod preferences;
@@ -51,6 +52,7 @@ pub fn run() {
         .manage(widget_log::Logs::default())
         .manage(system_stats::Sampler::default())
         .manage(eyes::Eyes::default())
+        .manage(make_way::Watcher::default())
         .invoke_handler(tauri::generate_handler![
             agents::agents_status,
             agents::agents_copy_prompt,
@@ -66,6 +68,7 @@ pub fn run() {
             agents::picture::agents_picture_refuse,
             island::island_set_hit_region,
             island::island_keyboard,
+            make_way::island_watch_mouse,
             media::media_snapshot,
             media::media_artwork,
             media::media_control,
@@ -133,6 +136,7 @@ pub fn run() {
             system_tray::setup(app)?;
             media::start(app.handle());
             eyes::start(app.handle());
+            make_way::start(app.handle());
             let preferences = preferences::current(app.handle());
             hotkeys::start(app.handle(), &preferences.hotkeys);
             browser::start(app.handle(), preferences.browser_media, preferences.browser_media_port);

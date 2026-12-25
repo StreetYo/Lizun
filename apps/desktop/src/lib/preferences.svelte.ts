@@ -45,6 +45,12 @@ export interface Preferences {
   showOnEyeMoods: boolean;
   /** How long the cursor has to stay on the island before it opens (0–2000 ms). */
   openDelayMs: number;
+  /** The mini island goes into the edge while the mouse is near, so that what is behind it can be
+   * clicked. Only the top edge itself opens the island then. */
+  makeWay: boolean;
+  /** How close the mouse has to come for that: the radius of a half circle around the middle of the
+   * mini island (0–400 px). On the mini island itself is always close enough. */
+  makeWayDistance: number;
   /** Accept media from the Lizun browser extension. */
   browserMedia: boolean;
   /** Port the extension connects to (1024–65535). */
@@ -87,6 +93,8 @@ const DEFAULTS: Preferences = {
   showOnMediaChange: true,
   showOnEyeMoods: true,
   openDelayMs: 100,
+  makeWay: true,
+  makeWayDistance: 80,
   browserMedia: true,
   browserMediaPort: 6869,
   agents: false,

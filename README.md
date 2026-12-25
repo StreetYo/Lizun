@@ -23,7 +23,11 @@ them: click **More info**, then **Run anyway**.
   in Settings > General it shows live activities, a capsule as wide as what is in it: cover,
   title and equalizer for the current track, files in the tray, and activities of widgets (the
   To-do widget shows the next task).
-- Hover to open: spring animation with a content blur-in, closes when the cursor leaves.
+- Point at the top edge of the screen to open the island: spring animation with a content blur-in,
+  closes when the cursor leaves.
+- The mini island makes way: when the cursor comes near, it hides in the edge, so you can click what
+  is behind it (see [ADR 0017](docs/adr/0017-making-way-for-the-mouse.md)). Settings > General shows
+  how near and lets you change it. With this off, pointing anywhere at the mini island opens it.
 - Never steals focus, stays out of Alt+Tab and the taskbar; clicks outside the island go to the
   windows below. The only exception is typing into a widget's text field, after which the
   focus goes back to your app.
@@ -63,9 +67,9 @@ them: click **More info**, then **Run anyway**.
 - Widgets can be dragged into another order or a second row and hidden, right in the island
   (pencil button) or in Settings > Widgets.
 - Settings window (gear in the island or the tray menu): language, launch at login, how the closed
-  island shows (always, hide after a delay, hidden) and whether music changes bring it out,
-  how long to hover before it opens, installed widgets with their permissions and settings,
-  the widgets folder, quit.
+  island shows (always, hide after a delay, hidden), whether it makes way for the cursor and how
+  near, whether music changes bring it out, how long to hover before it opens, installed widgets
+  with their permissions and settings, the widgets folder, quit.
 - Tray icon to open settings, hide the island or quit.
 - English and Russian, following the Windows display language or picked in Settings > General.
   Widgets get the language too and can translate their name and settings.
