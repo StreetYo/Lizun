@@ -305,7 +305,7 @@ fn updates(app: &AppHandle) -> Vec<Entry> {
 
 /// Whether `next` gets anything `current` does not: a permission, a site, a program or an
 /// address typed into its settings.
-fn asks_for_more(current: &WidgetManifest, next: &WidgetManifest) -> bool {
+pub fn asks_for_more(current: &WidgetManifest, next: &WidgetManifest) -> bool {
     let takes_address = |manifest: &WidgetManifest| manifest.settings.iter().any(|s| matches!(s, SettingSpec::Url { .. }));
     next.permissions.iter().any(|permission| !current.permissions.contains(permission))
         || next.network.iter().any(|origin| !current.network.contains(origin))

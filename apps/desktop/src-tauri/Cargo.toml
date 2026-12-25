@@ -35,8 +35,13 @@ rrule = "0.14"
 png = "0.18"
 sha2 = "0.10"
 tauri-plugin-updater = "2"
+# In the tree already: tungstenite reads its handshake with it.
+httparse = "1"
+getrandom = "0.3"
 
 [target.'cfg(windows)'.dependencies]
+# The version Tauri uses, whose types `with_webview` hands out.
+webview2-com = "0.39"
 windows-future = "0.3"
 windows = { version = "0.62.2", features = [
   "Foundation",
@@ -68,3 +73,7 @@ windows = { version = "0.62.2", features = [
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(windows)'.dev-dependencies]
+# For a clipboard apart from the user's, see platform/win/clipboard.rs.
+windows = { version = "0.62.2", features = ["Win32_System_StationsAndDesktops"] }

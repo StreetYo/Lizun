@@ -69,6 +69,10 @@ pub fn write_clipboard_text(_owner: &WebviewWindow, _text: &str) -> Result<(), S
     Err("the clipboard is not supported on this platform yet".into())
 }
 
+pub fn write_clipboard_private(_owner: &WebviewWindow, _text: &str) -> Result<(), String> {
+    Err("the clipboard is not supported on this platform yet".into())
+}
+
 pub fn write_clipboard_files(_owner: &WebviewWindow, _paths: &[String]) -> Result<(), String> {
     Err("the clipboard is not supported on this platform yet".into())
 }
@@ -147,6 +151,10 @@ pub fn cpu_times() -> Option<(u64, u64)> {
 
 pub fn battery() -> Option<crate::system_stats::Battery> {
     None
+}
+
+pub fn capture_page(_window: &WebviewWindow) -> Result<Vec<u8>, String> {
+    Err("pictures of the island are not supported on this platform yet".into())
 }
 
 pub fn mouse_in_island() -> Option<(f64, f64)> {

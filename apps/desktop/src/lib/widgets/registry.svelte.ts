@@ -62,6 +62,8 @@ export interface WidgetManifest {
   source: 'bundled' | 'dev' | 'user';
   /** Changes when the widget is installed anew, also with the same version. */
   revision?: number;
+  /** Made on this computer: AI agents may read its messages and look at it (see src-tauri/src/agents). */
+  local?: boolean;
 }
 
 /** The manifest with its texts in the current language, where it has them. */

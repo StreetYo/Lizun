@@ -1,3 +1,4 @@
+mod agents;
 mod calendar;
 mod clipboard;
 mod eyes;
@@ -7,6 +8,7 @@ mod http;
 mod i18n;
 mod ics;
 mod island;
+mod local_server;
 mod media;
 mod platform;
 mod preferences;
@@ -18,6 +20,7 @@ mod widget_actions;
 mod widget_apps;
 mod widget_catalog;
 mod widget_install;
+mod widget_log;
 mod widget_network;
 mod widget_settings;
 mod widget_storage;
@@ -45,9 +48,17 @@ pub fn run() {
         .register_uri_scheme_protocol(widgets::SCHEME, widgets::serve)
         .manage(widget_storage::Writes::default())
         .manage(widget_apps::Background::default())
+        .manage(widget_log::Logs::default())
         .manage(system_stats::Sampler::default())
         .manage(eyes::Eyes::default())
         .invoke_handler(tauri::generate_handler![
+            agents::agents_status,
+            agents::agents_copy_prompt,
+            agents::agents_new_key,
+            agents::question::agents_question,
+            agents::question::agents_answer,
+            agents::picture::agents_picture_take,
+            agents::picture::agents_picture_refuse,
             island::island_set_hit_region,
             island::island_keyboard,
             media::media_snapshot,
@@ -78,6 +89,7 @@ pub fn run() {
             widget_install::widgets_install_confirm,
             widget_install::widgets_install_cancel,
             widget_install::widgets_uninstall,
+            widget_log::widget_log,
             widget_network::widget_network_request,
             widget_actions::widget_open_link,
             widget_actions::widget_clipboard_write,
@@ -106,8 +118,9 @@ pub fn run() {
         .setup(|app| {
             preferences::init(app.handle());
             i18n::apply(app.handle(), &preferences::current(app.handle()).language);
-            widgets::init(app.handle());
+            // Before the widgets, which are marked by where they were installed from.
             widget_install::init(app.handle());
+            widgets::init(app.handle());
             widget_settings::init(app.handle());
             calendar::start(app.handle());
             clipboard::start(app.handle());
@@ -118,6 +131,7 @@ pub fn run() {
             let preferences = preferences::current(app.handle());
             hotkeys::start(app.handle(), &preferences.hotkeys);
             browser::start(app.handle(), preferences.browser_media, preferences.browser_media_port);
+            agents::start(app.handle(), preferences.agents, preferences.agent_port);
             updater::start(app.handle());
             widget_catalog::start(app.handle());
             Ok(())

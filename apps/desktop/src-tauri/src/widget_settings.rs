@@ -458,7 +458,7 @@ pub(crate) fn check_length(what: &str, text: &str, allowed: RangeInclusive<usize
 
 /// Control characters, line and paragraph separators, and the bidirectional marks, embeddings,
 /// overrides and isolates.
-fn is_hidden_control(c: char) -> bool {
+pub(crate) fn is_hidden_control(c: char) -> bool {
     c.is_control()
         || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }

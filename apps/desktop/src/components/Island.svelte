@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick as settled, untrack } from 'svelte';
+  import { agents } from '../lib/agents.svelte';
   import { debug, frameStats } from '../lib/debug';
   import { eyes } from '../lib/eyes.svelte';
   import { fileTray } from '../lib/fileTray.svelte';
@@ -16,13 +17,15 @@
     HOVER_MARGIN,
     PILL_TOP_GAP,
     PILL_WIDTH,
+    QUESTION_CLOSE_DELAY_MS,
     SHADOW_MARGIN,
     SHORTCUT_CLOSE_DELAY_MS,
+    STAGE_TOP,
     type IslandSize,
   } from '../lib/geometry';
   import { media } from '../lib/media.svelte';
   import { miniIsland } from '../lib/miniIsland.svelte';
-  import { listen, onFileDrag, setHitRegion } from '../lib/platform';
+  import { invoke, listen, onFileDrag, setHitRegion } from '../lib/platform';
   import { preferences } from '../lib/preferences.svelte';
   import {
     CLOSE_SPRING,
@@ -36,17 +39,20 @@
     type SpringParams,
   } from '../lib/spring';
   import { ui, type PanelTab } from '../lib/ui.svelte';
-  import { announceIsland } from '../lib/widgets/host';
+  import { announceIsland, inspectWidget, pretendOpen, widgetFrame } from '../lib/widgets/host';
+  import AgentQuestion from './AgentQuestion.svelte';
   import DropZones from './DropZones.svelte';
   import LiveActivity from './LiveActivity.svelte';
   import Panel from './Panel.svelte';
 
-  type Mode = 'collapsed' | 'expanded' | 'dropping';
+  /** `asking` shows an AI agent's question whether it may install a widget. */
+  type Mode = 'collapsed' | 'expanded' | 'dropping' | 'asking';
 
   let mode = $state<Mode>('collapsed');
   let tab = $state<PanelTab>('widgets');
   let dropZone = $state<string | null>(null);
   let panelSize = $state({ width: 640, height: 220 });
+  let questionSize = $state({ width: 440, height: 220 });
   let capsuleWidth = $state(0);
   let island: HTMLDivElement;
 
@@ -76,7 +82,9 @@
     // Stay in the edge until the setting is known, so "Hidden" never flashes the island.
     if (!preferences.loaded || !miniIsland.content) return true;
     const visibility = preferences.value.islandVisibility;
-    if (visibility === 'autoHide') return !peeking && !(eyes.eager && preferences.value.showOnEyeMoods);
+    if (visibility === 'autoHide') {
+      return !peeking && !agents.question && !(eyes.eager && preferences.value.showOnEyeMoods);
+    }
     return visibility === 'hidden';
   });
 
@@ -121,6 +129,7 @@
       : { radius: EXPANDED_RADIUS, topRadius: 0, top: 0 };
     if (mode === 'expanded') return { ...panelSize, ...open };
     if (mode === 'dropping') return { ...DROP_SIZE, ...open };
+    if (mode === 'asking') return { ...questionSize, ...open };
     const width = Math.max(CAPSULE_MIN_WIDTH, Math.ceil(capsuleWidth));
     const radius = pill ? COLLAPSED_HEIGHT / 2 : COLLAPSED_RADIUS;
     const topRadius = pill ? radius : 0;
@@ -171,9 +180,10 @@
   const live = new Layer(LIVE_HIDDEN_SCALE);
   const panel = new Layer(PANEL_HIDDEN_SCALE);
   const drop = new Layer(PANEL_HIDDEN_SCALE);
-  const layers = [live, panel, drop];
+  const ask = new Layer(PANEL_HIDDEN_SCALE);
+  const layers = [live, panel, drop, ask];
 
-  let frame = 0;
+  let frameRequest = 0;
   let lastTime = 0;
   let timestamps: number[] = [];
 
@@ -200,10 +210,10 @@
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.064) : 1 / 60;
     lastTime = now;
     timestamps.push(now);
-    const settled = [...shape, ...layers].map((part) => part.step(dt)).every(Boolean);
+    const still = [...shape, ...layers].map((part) => part.step(dt)).every(Boolean);
     render();
-    if (settled) {
-      frame = 0;
+    if (still) {
+      frameRequest = 0;
       lastTime = 0;
       debug.lastAnimation = frameStats(mode, timestamps);
       timestamps = [];
@@ -213,7 +223,7 @@
       }
       updateRegion();
     } else {
-      frame = requestAnimationFrame(tick);
+      frameRequest = requestAnimationFrame(tick);
     }
   }
 
@@ -272,6 +282,7 @@
     for (const [layer, shown] of [
       [panel, mode === 'expanded'],
       [drop, mode === 'dropping'],
+      [ask, mode === 'asking'],
     ] as const) {
       if (shown) layer.show(true, 1, CONTENT_IN_SPRING, CONTENT_SCALE_IN_SPRING);
       else layer.show(false, PANEL_HIDDEN_SCALE, CONTENT_OUT_SPRING);
@@ -280,9 +291,9 @@
   });
 
   function animate(): void {
-    if (frame) return;
+    if (frameRequest) return;
     timestamps = [];
-    frame = requestAnimationFrame(tick);
+    frameRequest = requestAnimationFrame(tick);
   }
 
   $effect(() => {
@@ -315,6 +326,11 @@
     clearTimeout(openTimer);
     clearTimeout(closeTimer);
     peekAfterClose = false;
+    // An agent's question that came up while the island was in use follows when it closes.
+    if (next === 'collapsed' && agents.question && !asked) {
+      showQuestion();
+      return;
+    }
     if (next === 'collapsed' && mode !== 'collapsed') {
       tab = 'widgets';
       void keyboard.set(false);
@@ -329,20 +345,136 @@
     mode = next;
   }
 
+  /** Whether the question that is open has been shown, and whether the user put it off; it then
+   * waits behind a button in the panel. */
+  let asked = false;
+  let putOff = false;
+
+  /** Shows an agent's question, for a while if the pointer never comes to it. */
+  function showQuestion(): void {
+    asked = true;
+    putOff = false;
+    setMode('asking');
+    if (!hovering) closeTimer = setTimeout(() => setMode('collapsed'), QUESTION_CLOSE_DELAY_MS);
+  }
+
+  const questionOpen = $derived(agents.question !== null);
+  $effect(() => {
+    const open = questionOpen;
+    untrack(() => {
+      asked = putOff = false;
+      if (open && mode === 'collapsed') showQuestion();
+      else if (!open && mode === 'asking') setMode('collapsed');
+    });
+  });
+
+  function answerLater(): void {
+    putOff = true;
+    setMode('expanded');
+  }
+
+  /** The user agreed to an agent's widget: opens the island with it in view. */
+  async function showInstalled(widgetId: string): Promise<void> {
+    tab = 'widgets';
+    setMode('expanded');
+    if (!hovering) closeTimer = setTimeout(() => setMode('collapsed'), SHORTCUT_CLOSE_DELAY_MS);
+    // The widget comes in once the list of widgets has been read again.
+    for (let tries = 0; tries < 40 && mode === 'expanded'; tries++) {
+      const frame = widgetFrame(widgetId);
+      if (frame) {
+        // Its place in the row is known after the row has been laid out.
+        await sleep(300);
+        centre(frame);
+        return;
+      }
+      await sleep(50);
+    }
+  }
+
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+  /** Scrolls the row of widgets so that this one is in the middle; returns the row and where it
+   * was. */
+  function centre(frame: HTMLElement): { row: HTMLElement; left: number } | null {
+    const row = frame.closest<HTMLElement>('.row');
+    if (!row) return null;
+    const left = row.scrollLeft;
+    const [outer, inner] = [row.getBoundingClientRect(), frame.getBoundingClientRect()];
+    row.scrollLeft += inner.left + inner.width / 2 - (outer.left + outer.width / 2);
+    return { row, left };
+  }
+
+  /** Set while the panel is laid out for a picture of a widget. */
+  let staging = $state(false);
+  const staged = $derived(staging && mode === 'collapsed');
+
+  /**
+   * Takes a picture of a widget for the AI agent that writes it (see
+   * src-tauri/src/agents/picture.rs). With the island closed the user does not see it: the
+   * panel is drawn below the input region, which also clips what gets on the screen.
+   */
+  async function photograph(widgetId: string, waitMs: number, token: number): Promise<void> {
+    // A closing island still shows more than the mini island.
+    for (let tries = 0; mode === 'collapsed' && frameRequest && tries < 120; tries++) await nextFrame();
+    const inPlace = mode === 'expanded' && tab === 'widgets';
+    if (!inPlace && mode !== 'collapsed') throw new Error(BUSY);
+    const frame = widgetFrame(widgetId);
+    if (!frame) throw new Error('the widget is not in the island; it may have been stopped, see widget_logs');
+
+    let scrolled: ReturnType<typeof centre> = null;
+    if (!inPlace) {
+      staging = true;
+      await settled();
+      scrolled = centre(frame);
+      pretendOpen(widgetId, true);
+    }
+    try {
+      await sleep(waitMs);
+      const contents = await inspectWidget(widgetId);
+      await nextFrame();
+      await nextFrame();
+      if (inPlace ? mode !== 'expanded' || tab !== 'widgets' || !inView(frame) : !staged) throw new Error(BUSY);
+      const { x, y, width, height } = frame.getBoundingClientRect();
+      await invoke('agents_picture_take', {
+        token,
+        place: { x, y, width, height, pageWidth: window.innerWidth },
+        contents,
+      });
+    } finally {
+      if (!inPlace) {
+        staging = false;
+        if (scrolled) scrolled.row.scrollLeft = scrolled.left;
+        pretendOpen(widgetId, false);
+      }
+    }
+  }
+
+  const BUSY = 'the user is using the island right now; try again in a minute';
+
+  function inView(frame: HTMLElement): boolean {
+    const row = frame.closest('.row')?.getBoundingClientRect();
+    const box = frame.getBoundingClientRect();
+    return !!row && box.left >= row.left && box.right <= row.right;
+  }
+
   /** The island opens only once the cursor has stayed on it for the configured time; leaving
    * earlier cancels it, so passing over the top edge does not open it by accident. */
   function pointerEnter(): void {
     hovering = true;
     clearTimeout(closeTimer);
     if (mode === 'collapsed') {
-      openTimer = setTimeout(() => setMode('expanded'), preferences.value.openDelayMs);
+      openTimer = setTimeout(() => {
+        if (agents.question && !putOff) showQuestion();
+        else setMode('expanded');
+      }, preferences.value.openDelayMs);
     }
   }
 
   function pointerLeave(): void {
     hovering = false;
     clearTimeout(openTimer);
-    if (mode === 'expanded' && !keyboard.held) closeTimer = setTimeout(() => setMode('collapsed'), CLOSE_DELAY_MS);
+    if (mode === 'asking' || (mode === 'expanded' && !keyboard.held)) closeTimer = setTimeout(() => setMode('collapsed'), CLOSE_DELAY_MS);
   }
 
   /** The island's shortcut opens and closes it. Opened that way it stays while the pointer is on
@@ -350,7 +482,7 @@
    * a while, so it does not keep covering the top of the screen. */
   function toggleFromShortcut(): void {
     if (mode === 'dropping') return;
-    if (mode === 'expanded') {
+    if (mode === 'expanded' || mode === 'asking') {
       setMode('collapsed');
       return;
     }
@@ -406,6 +538,13 @@
 
     let stopShortcut = () => {};
     void listen('hotkeys://toggle-island', toggleFromShortcut).then((stop) => (stopShortcut = stop));
+    let stopPictures = () => {};
+    void listen<{ widgetId: string; waitMs: number; token: number }>('agents://picture', ({ widgetId, waitMs, token }) => {
+      photograph(widgetId, waitMs, token).catch((err) => {
+        const reason = err instanceof Error ? err.message : String(err);
+        invoke('agents_picture_refuse', { token, reason }).catch(() => {});
+      });
+    }).then((stop) => (stopPictures = stop));
 
     window.addEventListener('lizun:drag-out-finished', closeSoon);
     debug.setMode = setMode;
@@ -413,6 +552,7 @@
     return () => {
       stopListening();
       stopShortcut();
+      stopPictures();
       window.removeEventListener('lizun:drag-out-finished', closeSoon);
     };
   });
@@ -440,21 +580,38 @@
     <div class="sensor" style:width="{PILL_WIDTH + 2 * HOVER_MARGIN}px" style:height="{HOT_ZONE_HEIGHT}px"></div>
   {/if}
   <div class="gap" bind:this={gap}></div>
-  <div class="island" bind:this={island}>
+  <div class="island" class:staged style:--stage-top="{STAGE_TOP}px" bind:this={island}>
     <div class="layer live" class:visible={mode === 'collapsed' && !concealed} bind:this={live.element}>
       <LiveActivity active={mode === 'collapsed' && !concealed} bind:width={capsuleWidth} />
+      {#if agents.question}<span class="waiting"></span>{/if}
     </div>
     <div
-      class="layer centered"
+      class="layer centered panel"
       class:visible={mode === 'expanded'}
       bind:this={panel.element}
       bind:clientWidth={panelSize.width}
       bind:clientHeight={panelSize.height}
     >
-      <Panel bind:tab />
+      <Panel bind:tab onquestion={showQuestion} />
     </div>
     <div class="layer centered" class:visible={mode === 'dropping'} bind:this={drop.element}>
       <DropZones active={dropZone} />
+    </div>
+    <div
+      class="layer centered"
+      class:visible={mode === 'asking'}
+      bind:this={ask.element}
+      bind:clientWidth={questionSize.width}
+      bind:clientHeight={questionSize.height}
+    >
+      {#if agents.question}
+        <AgentQuestion
+          question={agents.question}
+          visible={mode === 'asking'}
+          oninstalled={showInstalled}
+          onlater={answerLater}
+        />
+      {/if}
     </div>
   </div>
 </div>
@@ -502,6 +659,29 @@
     left: 0;
     right: 0;
     height: 32px;
+  }
+
+  /* An agent waits for an answer. */
+  .waiting {
+    position: absolute;
+    top: 13px;
+    right: 11px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* The panel as if the island were open, for a picture; the springs set the other values. */
+  .staged {
+    overflow: visible;
+  }
+
+  .staged .panel {
+    top: var(--stage-top);
+    opacity: 1 !important;
+    filter: none !important;
+    scale: 1 !important;
   }
 
   .layer.centered {

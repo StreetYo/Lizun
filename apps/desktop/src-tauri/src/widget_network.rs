@@ -84,24 +84,25 @@ pub async fn widget_network_request(
     // Addresses the user typed into the widget's `url` settings count as listed.
     let mut network = manifest.network.clone();
     network.extend(crate::widget_settings::user_origins(&app, &manifest));
-    // Lizun's own browser extension server, wherever the user moved it.
-    let lizun_port = crate::preferences::current(&app).browser_media_port;
+    // Lizun's own servers, wherever the user moved them.
+    let preferences = crate::preferences::current(&app);
+    let lizun_ports = [preferences.browser_media_port, preferences.agent_port];
     let slot = Slot::take(&widget_id)?;
     tauri::async_runtime::spawn_blocking(move || {
         let _slot = slot;
-        send(&network, request, lizun_port)
+        send(&network, request, &lizun_ports)
     })
     .await
     .map_err(|err| err.to_string())?
 }
 
-fn send(network: &[String], request: WidgetRequest, lizun_port: u16) -> Result<WidgetResponse, String> {
+fn send(network: &[String], request: WidgetRequest, lizun_ports: &[u16]) -> Result<WidgetResponse, String> {
     let url = Url::parse(&request.url).map_err(|err| format!("invalid url: {err}"))?;
     if !allowed(network, &url) {
         return Err(format!("{} is not in the network list of manifest.json or the widget's address settings", origin_of(&url)));
     }
     let port = url.port_or_known_default().unwrap_or(0);
-    if url.scheme() == "http" && (port == lizun_port || crate::widgets::FORBIDDEN_LOOPBACK_PORTS.contains(&port)) {
+    if url.scheme() == "http" && (lizun_ports.contains(&port) || crate::widgets::FORBIDDEN_LOOPBACK_PORTS.contains(&port)) {
         return Err(format!("port {port} on this computer cannot be reached by widgets"));
     }
     let method = request.method.as_deref().unwrap_or("GET").to_ascii_uppercase();
@@ -235,7 +236,7 @@ mod tests {
             body: None,
         };
         let network = vec!["http://127.0.0.1:9".to_string(), "http://127.0.0.1:7000".to_string()];
-        let send = |request| send(&network, request, 7000);
+        let send = |request| send(&network, request, &[7000]);
         assert!(send(request("http://example.com", "GET")).unwrap_err().contains("not in the network list"));
         assert!(send(request("http://127.0.0.1:9", "CONNECT")).unwrap_err().contains("unsupported method"));
         let mut origin = request("http://127.0.0.1:9", "GET");

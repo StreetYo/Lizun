@@ -1,4 +1,5 @@
 mod apps;
+mod capture;
 mod clipboard;
 mod hotkeys;
 mod media;
@@ -9,8 +10,10 @@ mod window;
 use std::path::Path;
 
 pub use apps::{app_shown, close_app_if_hidden, find_process, hide_app, show_app, start_app};
+pub use capture::capture_page;
 pub use clipboard::{
-    clipboard_sequence, read_clipboard, write_clipboard_files, write_clipboard_picture, write_clipboard_text,
+    clipboard_sequence, read_clipboard, write_clipboard_files, write_clipboard_picture, write_clipboard_private,
+    write_clipboard_text,
 };
 pub use hotkeys::{HotkeyListener, spawn_hotkey_listener};
 pub use media::{MediaController, spawn_media_watcher};

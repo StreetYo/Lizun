@@ -193,6 +193,91 @@ const METHODS: Record<string, { permission?: string; handler: Handler }> = {
 
 const frames = new Map<MessageEventSource, Frame>();
 
+/** What a widget made on this computer reports, for the AI agent that writes it (see
+ * src-tauri/src/widget_log.rs). Sent in batches, so a widget that logs in a loop does not keep
+ * the island busy; what exceeds a batch is left out. Errors have a batch of their own, so other
+ * messages do not crowd them out. */
+type LogLevel = 'error' | 'warn' | 'info' | 'start';
+const LOG_BATCH = 30;
+const LOG_EVERY_MS = 250;
+const LOG_TEXT = 2_000;
+const unsentLogs = new Map<string, { level: LogLevel; text: string }[]>();
+let logTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function logForAgents(widget: WidgetManifest, level: LogLevel, text: string): void {
+  if (!widget.local) return;
+  const messages = unsentLogs.get(widget.id) ?? [];
+  unsentLogs.set(widget.id, messages);
+  const isError = level === 'error';
+  if (level !== 'start' && messages.filter((message) => (message.level === 'error') === isError).length >= LOG_BATCH) return;
+  messages.push({ level, text: text.slice(0, LOG_TEXT) });
+  logTimer ??= setTimeout(() => {
+    logTimer = undefined;
+    for (const [widgetId, messages] of unsentLogs) {
+      invoke('widget_log', { widgetId, messages }).catch((err) => console.warn('widget log', err));
+    }
+    unsentLogs.clear();
+  }, LOG_EVERY_MS);
+}
+
+/** What a widget's page says it contains (see packages/widget-sdk/src/reporter.ts). */
+export interface WidgetContents {
+  /** Size of the content, which may be larger than the widget. */
+  width: number;
+  height: number;
+  text: string;
+}
+
+const INSPECT_TIMEOUT_MS = 1_000;
+const inspections = new Map<number, { frame: Frame; done: (contents: WidgetContents | null) => void }>();
+let lastInspection = 0;
+
+function frameOf(widgetId: string): Frame | undefined {
+  return [...frames.values()].find((frame) => frame.widget.id === widgetId);
+}
+
+/** The iframe of a widget that is in the island. */
+export function widgetFrame(widgetId: string): HTMLIFrameElement | undefined {
+  return frameOf(widgetId)?.iframe;
+}
+
+/** Tells one widget that the island is open while its picture is taken, and afterwards how it
+ * really is. */
+export function pretendOpen(widgetId: string, open: boolean): void {
+  const frame = frameOf(widgetId);
+  if (frame) send(frame, { kind: 'event', name: 'island.changed', payload: { open: open || ui.expanded } });
+}
+
+/** Asks the widget's page what it contains; null when it does not answer. */
+export function inspectWidget(widgetId: string): Promise<WidgetContents | null> {
+  const frame = frameOf(widgetId);
+  if (!frame) return Promise.resolve(null);
+  const id = ++lastInspection;
+  return new Promise((resolve) => {
+    const done = (contents: WidgetContents | null) => {
+      clearTimeout(timer);
+      inspections.delete(id);
+      resolve(contents);
+    };
+    const timer = setTimeout(() => done(null), INSPECT_TIMEOUT_MS);
+    inspections.set(id, { frame, done });
+    send(frame, { kind: 'inspect', id });
+  });
+}
+
+/** Messages of the reporter, which only widgets made on this computer have. */
+function handleReport(frame: Frame, message: Record<string, unknown>): void {
+  if (message.kind === 'log') {
+    const level = (['error', 'warn', 'start'] as const).find((known) => known === message.level) ?? 'info';
+    logForAgents(frame.widget, level, String(message.text));
+  } else if (message.kind === 'contents') {
+    const inspection = inspections.get(Number(message.id));
+    if (inspection?.frame !== frame) return;
+    const size = (value: unknown) => (Number.isFinite(value) ? Number(value) : 0);
+    inspection.done({ width: size(message.width), height: size(message.height), text: String(message.text).slice(0, LOG_TEXT) });
+  }
+}
+
 function storageKey(key: unknown): string {
   if (typeof key !== 'string' || !key || key.length > 128) throw new Error('invalid storage key');
   return key;
@@ -266,9 +351,16 @@ function send(frame: Frame, message: Record<string, unknown>): void {
 async function handleMessage(event: MessageEvent): Promise<void> {
   const frame = event.source ? frames.get(event.source) : undefined;
   const message = event.data;
-  if (!frame || message?.__lizun !== PROTOCOL || message.kind !== 'request') return;
+  if (!frame || message?.__lizun !== PROTOCOL) return;
+  if (message.kind !== 'request') {
+    handleReport(frame, message);
+    return;
+  }
 
-  const reply = (body: Record<string, unknown>) => send(frame, { kind: 'response', id: message.id, ...body });
+  const reply = (body: { result?: unknown; error?: { code: string; message: string } }) => {
+    if (body.error) logForAgents(frame.widget, 'warn', `${String(message.method)} was refused: ${body.error.message} (${body.error.code})`);
+    send(frame, { kind: 'response', id: message.id, ...body });
+  };
   const method = METHODS[message.method];
   if (!method) {
     reply({ error: { code: 'unknown_method', message: `unknown method ${String(message.method)}` } });

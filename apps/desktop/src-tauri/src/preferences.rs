@@ -44,8 +44,8 @@ pub enum MiniIslandShape {
 pub const AUTO_HIDE_DELAY_MS: std::ops::RangeInclusive<u32> = 200..=10_000;
 /// Allowed range for how long the cursor has to stay on the island before it opens.
 pub const OPEN_DELAY_MS: std::ops::RangeInclusive<u32> = 0..=2_000;
-/// Ports below 1024 are for system services.
-pub const BROWSER_MEDIA_PORTS: std::ops::RangeInclusive<u16> = 1024..=65_535;
+/// Ports for Lizun's own servers; those below 1024 are for system services.
+pub const SERVER_PORTS: std::ops::RangeInclusive<u16> = 1024..=65_535;
 /// Allowed range for how long clipboard history entries stay, in hours; 0 keeps them for good.
 pub const CLIPBOARD_LIFETIME_HOURS: std::ops::RangeInclusive<u32> = 0..=8_760;
 /// Allowed range for the number of clipboard history entries, when it is limited.
@@ -101,6 +101,10 @@ pub struct Preferences {
     pub browser_media: bool,
     /// Port the extension connects to; its popup must show the same one.
     pub browser_media_port: u16,
+    /// Let AI agents such as Claude Code and Codex connect, to make and install widgets.
+    pub agents: bool,
+    /// Port the agents connect to.
+    pub agent_port: u16,
     /// Order of the widgets in the island; each row shows its widgets in this order. Widgets
     /// missing from the list are shown in the first row after the listed ones; ids of widgets
     /// that are not installed right now are kept, so a widget that comes back takes its old place.
@@ -138,6 +142,8 @@ impl Default for Preferences {
             open_delay_ms: 100,
             browser_media: true,
             browser_media_port: crate::browser::DEFAULT_PORT,
+            agents: false,
+            agent_port: crate::agents::DEFAULT_PORT,
             widgets: Vec::new(),
             clipboard_history: true,
             clipboard_text: true,
@@ -160,8 +166,8 @@ impl Preferences {
         self.auto_hide_delay_ms =
             self.auto_hide_delay_ms.clamp(*AUTO_HIDE_DELAY_MS.start(), *AUTO_HIDE_DELAY_MS.end());
         self.open_delay_ms = self.open_delay_ms.clamp(*OPEN_DELAY_MS.start(), *OPEN_DELAY_MS.end());
-        self.browser_media_port =
-            self.browser_media_port.clamp(*BROWSER_MEDIA_PORTS.start(), *BROWSER_MEDIA_PORTS.end());
+        self.browser_media_port = self.browser_media_port.clamp(*SERVER_PORTS.start(), *SERVER_PORTS.end());
+        self.agent_port = self.agent_port.clamp(*SERVER_PORTS.start(), *SERVER_PORTS.end());
         self.clipboard_lifetime_hours = self.clipboard_lifetime_hours.min(*CLIPBOARD_LIFETIME_HOURS.end());
         self.clipboard_limit = self.clipboard_limit.clamp(*CLIPBOARD_LIMIT.start(), *CLIPBOARD_LIMIT.end());
         let mut seen = std::collections::HashSet::new();
@@ -316,6 +322,7 @@ pub fn preferences_set(
     save(&path, &preferences)?;
     *store.0.lock().unwrap() = preferences.clone();
     crate::browser::configure(&app, preferences.browser_media, preferences.browser_media_port);
+    crate::agents::configure(&app, preferences.agents, preferences.agent_port);
     crate::i18n::apply(&app, &preferences.language);
     crate::clipboard::configure(&app, &preferences);
     crate::hotkeys::configure(&app, &preferences.hotkeys);
@@ -338,6 +345,7 @@ mod tests {
         assert!(empty.show_on_media_change);
         assert_eq!(empty.language, "system");
         assert!(empty.auto_update);
+        assert!(!empty.agents, "agents get in only when the user asks for it");
 
         let future: Preferences =
             serde_json::from_str(r#"{"islandVisibility":"autoHide","somethingNew":true}"#).unwrap();
@@ -359,6 +367,8 @@ mod tests {
             open_delay_ms: 400,
             browser_media: false,
             browser_media_port: 7000,
+            agents: true,
+            agent_port: 7001,
             widgets: vec![WidgetSlot { id: "builtin:media".into(), enabled: false, row: 1 }],
             clipboard_history: false,
             clipboard_text: true,
@@ -372,7 +382,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&hidden).unwrap(),
-            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"eyesOnly":false,"idleEyes":false,"eyeMoods":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"showOnEyeMoods":false,"openDelayMs":400,"browserMedia":false,"browserMediaPort":7000,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
+            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"eyesOnly":false,"idleEyes":false,"eyeMoods":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"showOnEyeMoods":false,"openDelayMs":400,"browserMedia":false,"browserMediaPort":7000,"agents":true,"agentPort":7001,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
         );
     }
 
@@ -467,9 +477,9 @@ mod tests {
     }
 
     #[test]
-    fn keeps_the_browser_media_port_out_of_system_ports() {
-        let system_port = Preferences { browser_media_port: 80, ..Preferences::default() };
-        assert_eq!(system_port.clamped().browser_media_port, 1024);
+    fn keeps_the_ports_out_of_system_ports() {
+        let system_ports = Preferences { browser_media_port: 80, agent_port: 443, ..Preferences::default() }.clamped();
+        assert_eq!((system_ports.browser_media_port, system_ports.agent_port), (1024, 1024));
     }
 
     #[test]

@@ -8,10 +8,10 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::ErrorKind;
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::net::TcpStream;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -22,7 +22,7 @@ use tungstenite::http::StatusCode;
 use tungstenite::protocol::WebSocketConfig;
 use tungstenite::{Message, WebSocket};
 
-use crate::i18n::tf;
+use crate::local_server::LocalServer;
 use crate::media::{Artwork, MediaCommand, NowPlaying, Player, Source};
 
 pub const EVENT_STATUS: &str = "browser-media://status";
@@ -31,9 +31,6 @@ pub const PROTOCOL: u32 = 1;
 /// The extension in the Chrome Web Store, for Chrome, Yandex Browser, Edge and Opera.
 const STORE_URL: &str = "https://chromewebstore.google.com/detail/lizun/moedhfljmknmcjhaebhghgmdibaajdhi";
 
-/// How often binding is retried while the port is taken.
-const BIND_RETRY: Duration = Duration::from_secs(5);
-const ACCEPT_POLL: Duration = Duration::from_millis(250);
 /// Connections wake up this often to send queued commands.
 const READ_POLL: Duration = Duration::from_millis(50);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -119,20 +116,6 @@ enum Outgoing<'a> {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Config {
-    enabled: bool,
-    port: u16,
-    /// Bumped on every change; listeners and connections of older generations shut down.
-    generation: u64,
-}
-
-#[derive(Default)]
-struct Listener {
-    listening: bool,
-    error: Option<String>,
-}
-
 struct Connection {
     browser: String,
     commands: mpsc::Sender<String>,
@@ -141,46 +124,22 @@ struct Connection {
 
 pub struct BrowserMedia {
     app: AppHandle,
-    config: Mutex<Config>,
-    config_changed: Condvar,
-    listener: Mutex<Listener>,
+    server: LocalServer,
     connections: Mutex<BTreeMap<u64, Connection>>,
     /// Held while players are collected and handed on, so updates arrive in order.
     publishing: Mutex<()>,
     last_status: Mutex<Status>,
     next_connection: AtomicU64,
-    /// Connections being served, counting those still in the handshake.
-    open: Arc<AtomicUsize>,
-}
-
-/// Holds a place among the MAX_CONNECTIONS open connections until dropped.
-struct Slot(Arc<AtomicUsize>);
-
-impl Slot {
-    fn take(open: &Arc<AtomicUsize>) -> Option<Self> {
-        let taken = open.fetch_add(1, Ordering::SeqCst);
-        let slot = Slot(open.clone());
-        (taken < MAX_CONNECTIONS).then_some(slot)
-    }
-}
-
-impl Drop for Slot {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
-    }
 }
 
 pub fn start(app: &AppHandle, enabled: bool, port: u16) {
     let server = Arc::new(BrowserMedia {
         app: app.clone(),
-        config: Mutex::new(Config { enabled, port, generation: 0 }),
-        config_changed: Condvar::new(),
-        listener: Mutex::new(Listener::default()),
+        server: LocalServer::new("browser-media", MAX_CONNECTIONS, enabled, port),
         connections: Mutex::new(BTreeMap::new()),
         publishing: Mutex::new(()),
         last_status: Mutex::new(Status::default()),
         next_connection: AtomicU64::new(1),
-        open: Arc::new(AtomicUsize::new(0)),
     });
     app.manage(server.clone());
     if let Err(err) = thread::Builder::new().name("lizun-browser-media".into()).spawn(move || server.listen()) {
@@ -190,8 +149,10 @@ pub fn start(app: &AppHandle, enabled: bool, port: u16) {
 
 /// Applies changed preferences; a new port takes effect immediately.
 pub fn configure(app: &AppHandle, enabled: bool, port: u16) {
-    if let Some(server) = app.try_state::<Arc<BrowserMedia>>() {
-        server.configure(enabled, port);
+    if let Some(server) = app.try_state::<Arc<BrowserMedia>>()
+        && server.server.configure(enabled, port)
+    {
+        server.publish_status();
     }
 }
 
@@ -228,89 +189,14 @@ pub fn browser_media_open_store() -> Result<(), String> {
 }
 
 impl BrowserMedia {
-    fn configure(&self, enabled: bool, port: u16) {
-        {
-            let mut config = self.config.lock().unwrap();
-            if config.enabled == enabled && config.port == port {
-                return;
-            }
-            *config = Config { enabled, port, generation: config.generation + 1 };
-        }
-        self.config_changed.notify_all();
-        self.publish_status();
-    }
-
-    fn generation(&self) -> u64 {
-        self.config.lock().unwrap().generation
-    }
-
-    /// Sleeps until the configuration changes or `timeout` passes.
-    fn wait_for_change(&self, generation: u64, timeout: Option<Duration>) {
-        let config = self.config.lock().unwrap();
-        let unchanged = |config: &mut Config| config.generation == generation;
-        match timeout {
-            Some(timeout) => drop(self.config_changed.wait_timeout_while(config, timeout, unchanged)),
-            None => drop(self.config_changed.wait_while(config, unchanged)),
-        }
-    }
-
-    /// Runs for the life of the app. A port that cannot be bound is retried, so another app
-    /// holding it only disables browser media until the port is free or changed.
     fn listen(self: Arc<Self>) {
-        loop {
-            let config = *self.config.lock().unwrap();
-            if !config.enabled {
-                self.set_listener(false, None);
-                self.wait_for_change(config.generation, None);
-                continue;
-            }
-
-            let bound = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port)).and_then(|listener| {
-                listener.set_nonblocking(true)?;
-                Ok(listener)
-            });
-            let listener = match bound {
-                Ok(listener) => listener,
-                Err(err) => {
-                    log::warn!("browser media cannot listen on port {}: {err}", config.port);
-                    self.set_listener(false, Some(describe_bind_error(&err, config.port)));
-                    self.wait_for_change(config.generation, Some(BIND_RETRY));
-                    continue;
-                }
-            };
-            log::info!("browser media listening on 127.0.0.1:{}", config.port);
-            self.set_listener(true, None);
-
-            while self.generation() == config.generation {
-                match listener.accept() {
-                    Ok((stream, _)) => {
-                        let Some(slot) = Slot::take(&self.open) else {
-                            log::debug!("browser media turned a connection away: {MAX_CONNECTIONS} are open");
-                            continue;
-                        };
-                        let server = self.clone();
-                        let spawned = thread::Builder::new().name("lizun-browser-connection".into()).spawn(move || {
-                            let _slot = slot;
-                            server.serve(stream, config.generation);
-                        });
-                        if let Err(err) = spawned {
-                            log::warn!("could not start a browser media connection: {err}");
-                        }
-                    }
-                    Err(err) => {
-                        if err.kind() != ErrorKind::WouldBlock {
-                            log::debug!("browser media accept failed: {err}");
-                        }
-                        self.wait_for_change(config.generation, Some(ACCEPT_POLL));
-                    }
-                }
-            }
-        }
+        let connected = self.clone();
+        self.server.run(|| self.publish_status(), move |stream, generation| connected.serve(stream, generation));
     }
 
     // The handshake callback has to return tungstenite's large error type.
     #[allow(clippy::result_large_err)]
-    fn serve(self: Arc<Self>, stream: TcpStream, generation: u64) {
+    fn serve(&self, stream: TcpStream, generation: u64) {
         let mut browser = "Browser";
         let socket = stream
             .set_nonblocking(false)
@@ -369,7 +255,7 @@ impl BrowserMedia {
         socket.send(Message::text(serde_json::to_string(&hello).unwrap_or_default()))?;
         let mut tabs = Tabs::default();
         loop {
-            if self.generation() != generation {
+            if self.server.generation() != generation {
                 return Ok(());
             }
             for command in commands.try_iter() {
@@ -408,19 +294,13 @@ impl BrowserMedia {
         crate::media::update(&self.app, Source::Browser, players);
     }
 
-    fn set_listener(&self, listening: bool, error: Option<String>) {
-        *self.listener.lock().unwrap() = Listener { listening, error };
-        self.publish_status();
-    }
-
     fn status(&self) -> Status {
-        let config = *self.config.lock().unwrap();
-        let listener = self.listener.lock().unwrap();
+        let state = self.server.state();
         Status {
-            enabled: config.enabled,
-            port: config.port,
-            listening: config.enabled && listener.listening,
-            error: listener.error.clone().filter(|_| config.enabled),
+            enabled: state.enabled,
+            port: state.port,
+            listening: state.listening,
+            error: state.error,
             browsers: self.connections.lock().unwrap().values().map(|c| c.browser.clone()).collect(),
         }
     }
@@ -621,15 +501,6 @@ fn browser_name(user_agent: &str) -> &'static str {
     BROWSERS.iter().find(|(token, _)| user_agent.contains(token)).map_or("Browser", |(_, name)| name)
 }
 
-fn describe_bind_error(err: &std::io::Error, port: u16) -> String {
-    match err.kind() {
-        ErrorKind::AddrInUse => tf("browser.portInUse", &[("port", &port)]),
-        // Windows reserves port ranges for Hyper-V and WSL and refuses to bind them.
-        ErrorKind::PermissionDenied => tf("browser.portReserved", &[("port", &port)]),
-        _ => tf("browser.portUnavailable", &[("port", &port), ("error", err)]),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -755,16 +626,5 @@ mod tests {
         assert!(!tabs.handle(&artwork_message(&format!("2:{}", fit + 2), "u", per_tab)));
         // Replacing a tab's own cover does not count the old one.
         assert!(tabs.handle(&artwork_message("2:2", "u", per_tab)));
-    }
-
-    #[test]
-    fn limits_open_connections() {
-        let open = Arc::new(AtomicUsize::new(0));
-        let slots: Vec<Slot> = (0..MAX_CONNECTIONS).map(|_| Slot::take(&open).unwrap()).collect();
-        assert!(Slot::take(&open).is_none());
-        assert_eq!(open.load(Ordering::SeqCst), MAX_CONNECTIONS);
-        drop(slots);
-        assert_eq!(open.load(Ordering::SeqCst), 0);
-        assert!(Slot::take(&open).is_some());
     }
 }

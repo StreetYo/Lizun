@@ -28,6 +28,13 @@ export const CLOSE_DELAY_MS = 320;
 /** The island opened by its shortcut closes after this long if the pointer never comes to it. */
 export const SHORTCUT_CLOSE_DELAY_MS = 5000;
 
+/** A question from an AI agent opens the island for this long if the pointer never comes to it. */
+export const QUESTION_CLOSE_DELAY_MS = 12_000;
+
+/** For a picture of a widget the panel is drawn this far down while the island is closed: below
+ * the mini island and everything else the input region lets through to the screen. */
+export const STAGE_TOP = 64;
+
 /** While the mini island is hidden, only this strip along the top edge reacts to the cursor,
  * so the invisible island does not block clicks on the windows below. */
 export const HOT_ZONE_HEIGHT = 4;

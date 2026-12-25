@@ -32,6 +32,8 @@ let mockPreferences: unknown = {
   openDelayMs: 100,
   browserMedia: true,
   browserMediaPort: 6869,
+  agents: false,
+  agentPort: 6870,
   widgets: [],
   clipboardHistory: true,
   clipboardText: true,
@@ -112,6 +114,28 @@ function mockCalendar(): unknown {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return { configured: true, loading: false, events, error: null, updatedAt: Date.now(), timeZone };
 }
+/** An agent's question whether it may install a widget. */
+const MOCK_QUESTION = {
+  agent: 'Claude Code',
+  token: 1,
+  manifest: {
+    id: 'local.tea',
+    name: 'Tea timer',
+    version: '1.0.0',
+    author: '',
+    description: 'Counts down while your tea brews and tells you when it is ready',
+    entry: 'index.html',
+    width: 220,
+    permissions: ['storage', 'activity'],
+    network: ['https://api.example.com'],
+    settings: [],
+    source: 'user',
+  },
+  origin: 'C:\\Users\\you\\Projects\\tea-timer',
+  replaces: null,
+  previousSource: null,
+  sourceChanged: false,
+};
 let mockPending: { id: string } & Record<string, unknown> | null = null;
 /** Widget storage by `<widget id>/<key>`, as JSON text. */
 const mockWidgetData = new Map<string, string>();
@@ -263,6 +287,11 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
       return [] as T;
     case 'browser_media_status':
       return { enabled: true, port: 6869, listening: true, error: null, browsers: [] } as T;
+    case 'agents_status':
+      return { enabled: true, port: 6870, listening: true, error: null, agents: [{ name: 'Claude Code', at: startedAt }] } as T;
+    case 'agents_question':
+      // `?ask` shows an agent's question in the island.
+      return (new URLSearchParams(location.search).has('ask') ? MOCK_QUESTION : null) as T;
     case 'widget_storage_get':
       return (mockWidgetData.get(`${args?.widgetId}/${args?.key}`) ?? null) as T;
     case 'widget_storage_set':

@@ -104,6 +104,10 @@ pub struct InstalledWidget {
     /// When the manifest was written, in milliseconds since the Unix epoch. Installing writes it
     /// anew, so the island starts a widget over that was updated while it was showing.
     pub revision: u64,
+    /// The widget was made on this computer: installed from a folder or an archive, or one of the
+    /// repository's examples. Its messages are kept (see `widget_log`), and AI agents may look
+    /// at it (see `agents`); neither goes for other people's widgets.
+    pub local: bool,
     #[serde(skip)]
     pub dir: PathBuf,
 }
@@ -158,6 +162,11 @@ pub fn find<R: Runtime>(app: &AppHandle<R>, id: &str) -> Option<WidgetManifest> 
     widgets.iter().find(|w| w.manifest.id == id).map(|w| w.manifest.clone())
 }
 
+/// The widgets found by the last scan, with their folders and where they come from.
+pub fn all<R: Runtime>(app: &AppHandle<R>) -> Vec<InstalledWidget> {
+    app.state::<Registry>().widgets.read().unwrap().clone()
+}
+
 /// The widget with this id found by the last scan, with its folder and where it comes from.
 pub fn lookup<R: Runtime>(app: &AppHandle<R>, id: &str) -> Option<InstalledWidget> {
     let registry = app.state::<Registry>();
@@ -182,7 +191,14 @@ fn refresh<R: Runtime>(app: &AppHandle<R>) -> Vec<InstalledWidget> {
                 Ok(manifest) if found.iter().any(|w| w.manifest.id == manifest.id) => {
                     log::warn!("skipping {}: widget id {} is already installed", dir.display(), manifest.id);
                 }
-                Ok(manifest) => found.push(InstalledWidget { manifest, source, revision: revision(&dir), dir }),
+                Ok(manifest) => {
+                    let local = match source {
+                        "dev" => true,
+                        "user" => crate::widget_install::is_from_this_computer(app, &manifest.id),
+                        _ => false,
+                    };
+                    found.push(InstalledWidget { manifest, source, revision: revision(&dir), local, dir });
+                }
                 Err(err) => log::warn!("skipping widget in {}: {err}", dir.display()),
             }
         }
@@ -323,9 +339,9 @@ const LOOPBACK_HOSTS: &[&str] = &["127.0.0.1", "localhost"];
 
 /// Ports on this computer no widget may reach, because what listens there can take over the
 /// computer or Lizun: debuggers (Chromium and WebView2, Node), Docker's API, and Lizun's own
-/// browser extension server at its default port (the port set in the preferences is refused
-/// when a request is sent, see `widget_network.rs`).
-pub const FORBIDDEN_LOOPBACK_PORTS: &[u16] = &[2375, 2376, 6869, 9222, 9229];
+/// servers for the browser extension and for AI agents at their default ports (the ports set in
+/// the preferences are refused when a request is sent, see `widget_network.rs`).
+pub const FORBIDDEN_LOOPBACK_PORTS: &[u16] = &[2375, 2376, 6869, 6870, 9222, 9229];
 
 /// Accepts `https://host[:port]` with an optional leading `*.` wildcard, and
 /// `http://127.0.0.1:port` or `http://localhost:port` with a port that is not in
@@ -363,14 +379,29 @@ fn safe_relative_path(path: &str) -> Option<&Path> {
 }
 
 pub fn serve<R: Runtime>(ctx: UriSchemeContext<'_, R>, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
-    match resolve(ctx.app_handle(), request.uri().path()) {
+    let path = request.uri().path();
+    match resolve(ctx.app_handle(), path) {
         Ok(file) => file.into_response(),
-        Err(status) => Response::builder()
-            .status(status)
-            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-            .body(Vec::new())
-            .unwrap(),
+        Err(status) => {
+            crate::widget_log::missing_file(ctx.app_handle(), path);
+            Response::builder()
+                .status(status)
+                .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                .body(Vec::new())
+                .unwrap()
+        }
     }
+}
+
+/// Puts the script that reports errors and `console` messages in front of the page's own
+/// scripts. It goes after the doctype, without which the page would be drawn by the rules for
+/// old pages; the parser then moves it into the head.
+fn with_reporter(page: Vec<u8>) -> Vec<u8> {
+    let script = format!("<script src=\"/{SDK_PREFIX}/reporter.js\"></script>");
+    let doctype = page.to_ascii_lowercase().windows(9).position(|part| part == b"<!doctype");
+    let end = doctype.and_then(|start| page[start..].iter().position(|&byte| byte == b'>').map(|length| start + length + 1));
+    let (before, after) = page.split_at(end.unwrap_or(0));
+    [before, script.as_bytes(), after].concat()
 }
 
 struct ServedFile {
@@ -397,6 +428,7 @@ fn resolve<R: Runtime>(app: &AppHandle<R>, raw_path: &str) -> Result<ServedFile,
     let path = percent_decode_str(raw_path).decode_utf8().map_err(|_| StatusCode::BAD_REQUEST)?;
     let (first, rest) = path.trim_start_matches('/').split_once('/').unwrap_or((path.trim_start_matches('/'), ""));
 
+    let mut reports = false;
     let (base, relative, policy) = if first == SDK_PREFIX {
         (sdk_dir(app).ok_or(StatusCode::NOT_FOUND)?, rest.to_string(), None)
     } else {
@@ -404,6 +436,7 @@ fn resolve<R: Runtime>(app: &AppHandle<R>, raw_path: &str) -> Result<ServedFile,
         let widgets = widgets.widgets.read().unwrap();
         let widget = widgets.iter().find(|w| w.manifest.id == first).ok_or(StatusCode::NOT_FOUND)?;
         let relative = if rest.is_empty() { widget.manifest.entry.clone() } else { rest.to_string() };
+        reports = widget.local && relative == widget.manifest.entry;
         let user_origins = crate::widget_settings::user_origins(app, &widget.manifest);
         (widget.dir.clone(), relative, Some((widget.manifest.clone(), user_origins)))
     };
@@ -414,7 +447,10 @@ fn resolve<R: Runtime>(app: &AppHandle<R>, raw_path: &str) -> Result<ServedFile,
     if !path.starts_with(&base) || !path.is_file() {
         return Err(StatusCode::FORBIDDEN);
     }
-    let bytes = fs::read(&path).map_err(|_| StatusCode::NOT_FOUND)?;
+    let mut bytes = fs::read(&path).map_err(|_| StatusCode::NOT_FOUND)?;
+    if reports {
+        bytes = with_reporter(bytes);
+    }
     // Every response carries the policy, not only HTML: an SVG opened as a document and a
     // script started as a worker are governed by their own response's CSP, and without one
     // they could run scripts or fetch anywhere. SVG never needs scripts.
@@ -523,6 +559,16 @@ mod tests {
     }
 
     #[test]
+    fn puts_the_reporter_in_front_of_the_page() {
+        let page = |html: &str| String::from_utf8(with_reporter(html.into())).unwrap();
+        let script = "<script src=\"/__sdk/reporter.js\"></script>";
+        assert_eq!(page("<!DOCTYPE html>\n<html>"), format!("<!DOCTYPE html>{script}\n<html>"));
+        assert_eq!(page("<!-- Часы -->\n<!doctype html><p>"), format!("<!-- Часы -->\n<!doctype html>{script}<p>"));
+        assert_eq!(page("<p>"), format!("{script}<p>"));
+        assert_eq!(page(""), script);
+    }
+
+    #[test]
     fn validates_ids_permissions_and_origins() {
         assert!(validate(&manifest("dev.lizun.hello")).is_ok());
         assert!(validate(&manifest("Bad Id")).is_err());
@@ -552,6 +598,7 @@ mod tests {
             "http://localhost",
             "http://127.0.0.1:9222",
             "http://localhost:6869",
+            "http://localhost:6870",
             "https://a.com/path",
             "https://a.com; script-src *",
             "*",

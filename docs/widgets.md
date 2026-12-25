@@ -3,6 +3,10 @@
 A widget is a folder with a `manifest.json` and web files. It is shown as a column in the open
 island, inside a sandboxed iframe.
 
+An AI agent such as Claude Code or Codex can write one for you, install it and check it: turn on
+Settings > AI agents and give the agent the prompt from there. How that works is in
+[ADR 0014](adr/0014-ai-agents.md).
+
 ```
 my-widget/
   manifest.json
@@ -160,7 +164,7 @@ if (response.ok) console.log(response.json());
 
 Plain HTTP is allowed only to `127.0.0.1` and `localhost`, with a port. Settings show such an
 origin as talking to a program on this computer. Ports where a debugger, Docker or Lizun itself
-listens (2375, 2376, 6869, 9222, 9229 and Lizun's browser extension port) are refused. Why it
+listens (2375, 2376, 6869, 6870, 9222, 9229 and the ports set in Lizun's settings) are refused. Why it
 works this way is in [ADR 0010](adr/0010-widget-network-and-storage.md).
 
 **WebSockets** go to the same origins: an `https://` origin also allows `wss://` to the same host

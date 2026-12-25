@@ -5,9 +5,11 @@
   import ClipboardText from 'phosphor-svelte/lib/ClipboardText';
   import GearSix from 'phosphor-svelte/lib/GearSix';
   import PencilSimple from 'phosphor-svelte/lib/PencilSimple';
+  import Robot from 'phosphor-svelte/lib/Robot';
   import SquaresFour from 'phosphor-svelte/lib/SquaresFour';
   import Trash from 'phosphor-svelte/lib/Trash';
   import Tray from 'phosphor-svelte/lib/Tray';
+  import { agents } from '../lib/agents.svelte';
   import { clipboardHistory } from '../lib/clipboard.svelte';
   import { fileTray } from '../lib/fileTray.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -18,7 +20,8 @@
   import TrayView from './TrayView.svelte';
   import WidgetsView from './WidgetsView.svelte';
 
-  let { tab = $bindable('widgets') }: { tab: PanelTab } = $props();
+  /** `onquestion` shows the question an AI agent is waiting with. */
+  let { tab = $bindable('widgets'), onquestion }: { tab: PanelTab; onquestion: () => void } = $props();
 
   // The tray takes the width of the widget row, so switching tabs does not shrink the island
   // out from under the cursor.
@@ -132,6 +135,12 @@
         {/if}
       </div>
       <div class="tools">
+        {#if agents.question}
+          {@const waits = t('agents.waits', { agent: agents.question.agent || t('agents.someAgent') })}
+          <button class="question" title={waits} onclick={onquestion}>
+            <Robot size={14} weight="fill" /> <span>{waits}</span>
+          </button>
+        {/if}
         {#if tab === 'widgets'}
           <button class="tool" title={t('island.editWidgets')} onclick={() => (editing = true)}>
             <PencilSimple size={16} weight="fill" />
@@ -335,6 +344,30 @@
   .tools {
     display: flex;
     gap: 2px;
+  }
+
+  .question {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    margin: 1px 6px 0 12px;
+    padding: 0 11px 0 9px;
+    border-radius: 12px;
+    background: var(--accent);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .question span {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .question:hover {
+    filter: brightness(1.15);
   }
 
   .tool {

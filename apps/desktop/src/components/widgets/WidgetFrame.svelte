@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { WIDGET_ORIGIN } from '../../lib/platform';
-  import { attachWidget } from '../../lib/widgets/host';
+  import { attachWidget, logForAgents } from '../../lib/widgets/host';
   import type { WidgetManifest } from '../../lib/widgets/registry.svelte';
   import { widgetSettings } from '../../lib/widgets/settings.svelte';
 
@@ -24,6 +24,7 @@
     lastRestart = now;
     if (quickRestarts >= MAX_QUICK_RESTARTS) {
       console.warn(`[widget ${widget.id}] keeps navigating its frame, so it was stopped`);
+      logForAgents(widget, 'error', 'the page keeps navigating its frame (location, a link or a reload), so the widget was stopped');
       gaveUp = true;
     } else {
       restarts++;

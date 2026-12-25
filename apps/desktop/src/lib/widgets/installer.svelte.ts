@@ -101,7 +101,7 @@ export class WidgetInstaller {
   }
 }
 
-function forgetLegacyStorage(id: string): void {
+export function forgetLegacyStorage(id: string): void {
   try {
     const prefix = `lizun.widget.${id}.`;
     for (const name of Object.keys(localStorage)) {

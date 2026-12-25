@@ -506,7 +506,7 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, &byte| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3))
 }
 
-fn encode_png(picture: &Picture) -> Result<Vec<u8>, String> {
+pub fn encode_png(picture: &Picture) -> Result<Vec<u8>, String> {
     let mut png = Vec::new();
     let mut encoder = png::Encoder::new(&mut png, picture.width, picture.height);
     encoder.set_color(png::ColorType::Rgba);

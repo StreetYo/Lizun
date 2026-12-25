@@ -20,9 +20,12 @@
   import Keyboard from 'phosphor-svelte/lib/Keyboard';
   import MusicNotes from 'phosphor-svelte/lib/MusicNotes';
   import PuzzlePiece from 'phosphor-svelte/lib/PuzzlePiece';
+  import Robot from 'phosphor-svelte/lib/Robot';
   import Storefront from 'phosphor-svelte/lib/Storefront';
   import Trash from 'phosphor-svelte/lib/Trash';
   import X from 'phosphor-svelte/lib/X';
+  import WidgetAccess from '../components/WidgetAccess.svelte';
+  import { agents } from '../lib/agents.svelte';
   import { browserMedia } from '../lib/browserMedia.svelte';
   import { clipboardHistory } from '../lib/clipboard.svelte';
   import {
@@ -57,7 +60,7 @@
   import { localized, type SettingSpec, type SettingValue, type WidgetManifest } from '../lib/widgets/registry.svelte';
   import { widgetSettings, type SettingsOwner } from '../lib/widgets/settings.svelte';
 
-  const SECTIONS = ['general', 'shortcuts', 'media', 'widgets', 'library', 'clipboard', 'about'] as const;
+  const SECTIONS = ['general', 'shortcuts', 'media', 'widgets', 'library', 'agents', 'clipboard', 'about'] as const;
   type Section = (typeof SECTIONS)[number];
 
   const VISIBILITY: IslandVisibility[] = ['always', 'autoHide', 'hidden'];
@@ -74,16 +77,6 @@
     ...BUILT_IN_WIDGETS.map((widget) => ({ id: widget.id, ...builtInTexts(widget.texts) })),
     { id: 'tray', ...builtInTexts('tray') },
   ]);
-
-  const PERMISSIONS: Record<string, MessageKey> = {
-    'media:read': 'settings.permissions.mediaRead',
-    'media:control': 'settings.permissions.mediaControl',
-    storage: 'settings.permissions.storage',
-    activity: 'settings.permissions.activity',
-    system: 'settings.permissions.system',
-    links: 'settings.permissions.links',
-    'clipboard:write': 'settings.permissions.clipboardWrite',
-  };
 
   /** Names the window can also be opened at: a widget whose settings are then unfolded. */
   const WIDGET_PAGES: Record<string, string> = { calendar: 'builtin:calendar' };
@@ -127,6 +120,7 @@
   onMount(() => {
     void preferences.start();
     void browserMedia.start();
+    void agents.start();
     void clipboardHistory.start();
     void hotkeyStatus.start();
     void widgetSettings.start();
@@ -263,6 +257,7 @@
   async function toggle(
     key:
       | 'browserMedia'
+      | 'agents'
       | 'showOnMediaChange'
       | 'floatingPanel'
       | 'eyesOnly'
@@ -282,17 +277,70 @@
     }
   }
 
-  async function setPort(event: Event): Promise<void> {
+  async function setPort(event: Event, key: 'browserMediaPort' | 'agentPort'): Promise<void> {
     const input = event.currentTarget as HTMLInputElement;
     const port = Number.parseInt(input.value, 10);
     if (!Number.isInteger(port) || port < PORTS.min || port > PORTS.max) {
-      input.value = String(preferences.value.browserMediaPort);
+      input.value = String(preferences.value[key]);
       error = t('settings.errors.port', PORTS);
       return;
     }
     error = null;
     try {
-      await preferences.update({ browserMediaPort: port });
+      await preferences.update({ [key]: port });
+    } catch (err) {
+      error = t('settings.errors.save', { error: String(err) });
+    }
+  }
+
+  const agentState = $derived.by((): { tone: '' | 'ok' | 'bad'; text: string } => {
+    const { status } = agents;
+    if (!status) return { tone: '', text: t('settings.media.starting') };
+    if (status.error) return { tone: 'bad', text: t('settings.media.retrying', { error: status.error }) };
+    if (!status.listening) return { tone: '', text: t('settings.media.starting') };
+    if (!status.agents.length) return { tone: '', text: t('settings.agents.nobody') };
+    const names = status.agents.map(({ name, at }) =>
+      t('settings.agents.seen', {
+        name: name || t('settings.agents.unnamed'),
+        time: new Date(at).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }),
+      }),
+    );
+    return { tone: 'ok', text: t('settings.agents.connected', { agents: names.join(', ') }) };
+  });
+
+  /** The prompt holds the key to Lizun, so the core copies it and the window shows it without. */
+  const agentPrompt = $derived(
+    t('agents.prompt', { url: `http://127.0.0.1:${preferences.value.agentPort}/mcp`, key: '••••••••' }),
+  );
+  let promptCopied = $state(false);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  async function copyAgentPrompt(): Promise<void> {
+    error = null;
+    try {
+      await invoke('agents_copy_prompt');
+      promptCopied = true;
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => (promptCopied = false), 2500);
+    } catch (err) {
+      error = t('settings.errors.copy', { error: String(err) });
+    }
+  }
+
+  /** A new key locks out every connected agent, so it takes a second click. */
+  let keyArmed = $state(false);
+  let keyChanged = $state(false);
+
+  async function newAgentKey(): Promise<void> {
+    if (!keyArmed) {
+      keyArmed = true;
+      return;
+    }
+    keyArmed = false;
+    error = null;
+    try {
+      await invoke('agents_new_key');
+      keyChanged = true;
     } catch (err) {
       error = t('settings.errors.save', { error: String(err) });
     }
@@ -697,7 +745,7 @@
             <div class="row">
               <div class="text">
                 <div class="label">{t('settings.widgets.access')}</div>
-                {@render permissionChips(installed)}
+                <WidgetAccess widget={installed} />
               </div>
             </div>
           {/if}
@@ -728,33 +776,6 @@
       {installed.source === 'dev' ? t('settings.widgets.development') : installed.author || t('settings.widgets.installed')}
     </span>
   {/if}
-{/snippet}
-
-{#snippet permissionChips(widget: WidgetManifest)}
-  <!-- A manifest may list a permission or origin twice; each is shown once. -->
-  <div class="chips">
-    {#each new Set(widget.permissions) as permission (permission)}
-      <span class="chip">{permission in PERMISSIONS ? t(PERMISSIONS[permission]) : permission}</span>
-    {/each}
-    {#each new Set(widget.network) as origin (origin)}
-      <!-- Plain HTTP is only allowed to this computer, where the widget can drive another program. -->
-      {#if origin.startsWith('http://')}
-        <span class="chip strong">{t('settings.permissions.local', { port: origin.split(':').pop() ?? '' })}</span>
-      {:else}
-        <span class="chip">{t('settings.permissions.network', { origin })}</span>
-      {/if}
-    {/each}
-    {#each widget.apps ?? [] as app (app.id)}
-      <span class="chip strong">{t('settings.permissions.app', { name: app.name })}</span>
-    {/each}
-    <!-- Addresses typed into its settings are reachable too; the user chooses them. -->
-    {#if widget.settings.some((setting) => setting.type === 'url')}
-      <span class="chip strong">{t('settings.permissions.userAddress')}</span>
-    {/if}
-    {#if !widget.permissions.length && !widget.network.length && !widget.apps?.length && !widget.settings.some((setting) => setting.type === 'url')}
-      <span class="chip">{t('settings.permissions.none')}</span>
-    {/if}
-  </div>
 {/snippet}
 
 {#snippet settingRow(widget: SettingsOwner, setting: SettingSpec, value: SettingValue)}
@@ -882,7 +903,7 @@
         {:else if replaces}
           <div class="hint">{t('settings.widgets.replaces', { version: replaces })}</div>
         {/if}
-        {@render permissionChips(manifest)}
+        <WidgetAccess widget={manifest} />
         <div class="hint">{t('settings.widgets.sandbox')}</div>
       </div>
     </div>
@@ -926,6 +947,9 @@
     <button class:active={section === 'library'} onclick={() => (section = 'library')}>
       <Storefront size={16} weight="fill" /> {t('settings.nav.library')}
       {#if widgetLibrary.updates}<span class="count">{widgetLibrary.updates}</span>{/if}
+    </button>
+    <button class:active={section === 'agents'} onclick={() => (section = 'agents')}>
+      <Robot size={16} weight="fill" /> {t('settings.nav.agents')}
     </button>
     <button class:active={section === 'clipboard'} onclick={() => (section = 'clipboard')}>
       <ClipboardText size={16} weight="fill" /> {t('settings.nav.clipboard')}
@@ -1272,7 +1296,7 @@
             <div class="about-widget">
               <div class="label">{manifest.name} <span class="version">{manifest.version}</span></div>
               <div class="hint">{manifest.description}</div>
-              {@render permissionChips(manifest)}
+              <WidgetAccess widget={manifest} />
               {#if widget.state === 'update' && widget.asksForMore}
                 <div class="hint">{t('settings.library.updateAsks')}</div>
               {/if}
@@ -1372,7 +1396,7 @@
                   max={PORTS.max}
                   step="1"
                   value={preferences.value.browserMediaPort}
-                  onchange={setPort}
+                  onchange={(event) => setPort(event, 'browserMediaPort')}
                 />
               </span>
             </div>
@@ -1396,6 +1420,84 @@
             <li>{t('settings.media.reloadTabs')}</li>
             <li>{portBefore}<b>{preferences.value.browserMediaPort}</b>{portAfter}</li>
           </ol>
+        </div>
+      {/if}
+    {:else if section === 'agents'}
+      <h1>{t('settings.agents.title')}</h1>
+      <p class="intro">{t('settings.agents.intro')}</p>
+
+      <div class="card">
+        <div class="row">
+          <div class="text">
+            <div class="label">{t('settings.agents.allow')}</div>
+            <div class="hint">{t('settings.agents.allowHint')}</div>
+          </div>
+          <button
+            class="switch"
+            class:on={preferences.value.agents}
+            role="switch"
+            aria-checked={preferences.value.agents}
+            aria-label={t('settings.agents.allow')}
+            onclick={() => toggle('agents')}
+          ><span></span></button>
+        </div>
+        {#if preferences.value.agents}
+          <div class="sub">
+            <div class="row">
+              <label class="text" for="agent-port">
+                <span class="label">{t('settings.media.port')}</span>
+                <span class="hint">{t('settings.agents.portHint', PORTS)}</span>
+              </label>
+              <span class="field">
+                <input
+                  id="agent-port"
+                  class="port"
+                  type="number"
+                  min={PORTS.min}
+                  max={PORTS.max}
+                  step="1"
+                  value={preferences.value.agentPort}
+                  onchange={(event) => setPort(event, 'agentPort')}
+                />
+              </span>
+            </div>
+            <div class="row">
+              <div class="text">
+                <div class="label">{t('settings.media.status')}</div>
+                <div class="hint status {agentState.tone}">{agentState.text}</div>
+              </div>
+            </div>
+          </div>
+        {/if}
+      </div>
+
+      {#if preferences.value.agents}
+        <h2>{t('settings.agents.connect')}</h2>
+        <div class="card">
+          <div class="row">
+            <div class="text">
+              <div class="label">{t('settings.agents.prompt')}</div>
+              <div class="hint">{t('settings.agents.promptHint')}</div>
+            </div>
+            <button class="primary" onclick={copyAgentPrompt}>
+              {promptCopied ? t('settings.agents.copied') : t('settings.agents.copy')}
+            </button>
+          </div>
+          <pre class="prompt">{agentPrompt}</pre>
+        </div>
+        <p class="note">{t('settings.agents.promptNote')}</p>
+
+        <h2>{t('settings.agents.access')}</h2>
+        <div class="card">
+          <div class="row">
+            <div class="text">
+              <div class="label">{t('settings.agents.key')}</div>
+              <div class="hint">{keyChanged ? t('settings.agents.keyChanged') : t('settings.agents.keyHint')}</div>
+            </div>
+            <button class="secondary" class:armed={keyArmed} onclick={newAgentKey} onpointerleave={() => (keyArmed = false)}>
+              {keyArmed ? t('settings.agents.keyConfirm') : t('settings.agents.newKey')}
+            </button>
+          </div>
         </div>
       {/if}
     {:else if section === 'clipboard'}
@@ -1958,27 +2060,6 @@
     color: var(--text-secondary);
   }
 
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 8px;
-  }
-
-  .chip {
-    padding: 2px 8px;
-    border-radius: 10px;
-    font-size: 11.5px;
-    background: var(--card-raised);
-    color: var(--text-secondary);
-  }
-
-  /* Access that reaches beyond the widget: other programs on this computer. */
-  .chip.strong {
-    color: var(--text);
-    font-weight: 600;
-  }
-
   .badge {
     flex: none;
     font-size: 12px;
@@ -2068,6 +2149,10 @@
     font-size: 13px;
     line-height: 1.45;
     color: var(--text-secondary);
+  }
+
+  .intro + .card {
+    margin-top: 16px;
   }
 
   .field input.port {
@@ -2205,6 +2290,27 @@
     font-weight: 600;
   }
 
+  .prompt {
+    max-height: 190px;
+    margin: 0 12px 12px;
+    padding: 12px 14px;
+    overflow-y: auto;
+    border: 1px solid var(--divider);
+    border-radius: 10px;
+    background: #141316;
+    color: var(--text-secondary);
+    font-family: Consolas, 'Cascadia Mono', monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .secondary.armed {
+    background: var(--danger);
+    color: #fff;
+  }
+
   .installer .row {
     gap: 10px;
   }
@@ -2283,11 +2389,11 @@
   }
 
   .review .hint + .hint,
-  .review .chips + .hint {
+  .review > .text > :global(.chips + .hint) {
     margin-top: 4px;
   }
 
-  .review .chips {
+  .review :global(.chips) {
     margin-bottom: 8px;
   }
 

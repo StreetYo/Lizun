@@ -53,23 +53,24 @@ pub enum InstallSource {
 }
 
 /// A widget that was unpacked and validated and waits for the user to confirm.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingInstall {
-    token: u64,
-    manifest: WidgetManifest,
+    pub token: u64,
+    pub manifest: WidgetManifest,
     /// Where the widget comes from, for the user to recognise it.
     origin: String,
     /// Version of the installed widget this one replaces.
-    replaces: Option<String>,
+    pub replaces: Option<String>,
     /// Where a widget with this id was installed from before, if Lizun knows.
     previous_source: Option<String>,
     /// The widget comes from another source than the one Lizun had with its id, or Lizun had the
     /// id but does not know its source; its settings are reset when it is installed.
-    source_changed: bool,
+    pub source_changed: bool,
 }
 
-struct Staged {
+/// A widget in the staging folder, ready to be installed.
+pub struct Staged {
     token: u64,
     /// `<staging>/<token>`; the widget itself is in its `widget` subfolder.
     dir: PathBuf,
@@ -79,7 +80,7 @@ struct Staged {
 }
 
 impl Staged {
-    fn discard(self) {
+    pub fn discard(self) {
         remove_quietly(&self.dir);
     }
 }
@@ -113,25 +114,35 @@ pub fn init(app: &AppHandle) {
 
 #[tauri::command]
 pub async fn widgets_install_prepare(app: AppHandle, source: InstallSource) -> Result<PendingInstall, String> {
+    let handle = app.clone();
+    let (staged, shown) = tauri::async_runtime::spawn_blocking(move || prepare(&handle, source))
+        .await
+        .map_err(|e| e.to_string())??;
+    if let Some(previous) = app.state::<Installer>().pending.lock().unwrap().replace(staged) {
+        previous.discard();
+    }
+    Ok(shown)
+}
+
+/// Checks the widget from `source` in the staging folder. Returns it with what the user is
+/// shown about it.
+pub fn prepare(app: &AppHandle, source: InstallSource) -> Result<(Staged, PendingInstall), String> {
     let installer = app.state::<Installer>();
     let listed = match &source {
         InstallSource::Library { id } => {
-            Some(crate::widget_catalog::find(&app, id).ok_or_else(|| t("install.notInLibrary"))?)
+            Some(crate::widget_catalog::find(app, id).ok_or_else(|| t("install.notInLibrary"))?)
         }
         _ => None,
     };
     let source = listed.as_ref().map_or(source, |entry| InstallSource::Github { url: entry.link() });
     let token = installer.next_token.fetch_add(1, Ordering::Relaxed) + 1;
-    let dir = staging_root(&app).ok_or("no app data folder")?.join(token.to_string());
+    let dir = staging_root(app).ok_or("no app data folder")?.join(token.to_string());
 
-    let staging = dir.clone();
-    let (manifest, origin, source) = tauri::async_runtime::spawn_blocking(move || stage(&source, &staging))
-        .await
-        .map_err(|e| e.to_string())?
+    let (manifest, origin, source) = stage(&source, &dir)
         .and_then(|staged| check_listed(listed.as_ref(), &staged.0).map(|()| staged))
         .inspect_err(|_| remove_quietly(&dir))?;
 
-    let replaces = match widgets::lookup(&app, &manifest.id) {
+    let replaces = match widgets::lookup(app, &manifest.id) {
         None => None,
         Some(installed) if installed.source == "user" => Some(installed.manifest.version),
         Some(installed) => {
@@ -141,15 +152,17 @@ pub async fn widgets_install_prepare(app: AppHandle, source: InstallSource) -> R
         }
     };
 
-    let previous_source = installer.sources.lock().unwrap().get(&manifest.id).cloned();
-    let seen_before = replaces.is_some() || crate::widget_settings::has_values(&app, &manifest.id);
-    let source_changed = source_changed(previous_source.as_deref(), &source, seen_before);
-
+    let previous_source = source_of(app, &manifest.id);
+    let source_changed = comes_from_elsewhere(app, &manifest.id, &source);
     let staged = Staged { token, dir, manifest: manifest.clone(), source, source_changed };
-    if let Some(previous) = installer.pending.lock().unwrap().replace(staged) {
-        previous.discard();
-    }
-    Ok(PendingInstall { token, manifest, origin, replaces, previous_source, source_changed })
+    Ok((staged, PendingInstall { token, manifest, origin, replaces, previous_source, source_changed }))
+}
+
+/// Whether the widget `id` from `source` may be another one than Lizun has or had under that id.
+fn comes_from_elsewhere(app: &AppHandle, id: &str, source: &str) -> bool {
+    let installed = widgets::lookup(app, id).is_some_and(|widget| widget.source == "user");
+    let seen_before = installed || crate::widget_settings::has_values(app, id);
+    source_changed(source_of(app, id).as_deref(), source, seen_before)
 }
 
 /// Whether a widget from `source` differs from what Lizun had under its id: another recorded
@@ -165,21 +178,24 @@ fn source_changed(recorded: Option<&str>, source: &str, seen_before: bool) -> bo
 #[tauri::command]
 pub async fn widgets_install_confirm(app: AppHandle, token: u64) -> Result<Vec<InstalledWidget>, String> {
     let staged = take_pending(&app, token).ok_or_else(|| t("install.notWaiting"))?;
+    tauri::async_runtime::spawn_blocking(move || confirm(&app, staged)).await.map_err(|e| e.to_string())?
+}
+
+/// Installs a widget the user agreed to, and tells the island.
+pub fn confirm(app: &AppHandle, staged: Staged) -> Result<Vec<InstalledWidget>, String> {
     // The settings and the stored data go before the widget comes in, so it never sees the
-    // earlier widget's values. The source is recorded last: if anything fails, the next install
-    // of this id still counts as a change.
-    if staged.source_changed {
-        crate::widget_settings::forget(&app, &staged.manifest.id, &staged.manifest.settings)?;
-        crate::widget_storage::forget(&app, &staged.manifest.id)?;
+    // earlier widget's values. The source is recorded once the widget is in: if anything fails,
+    // the next install of this id still counts as a change. Whether it is one is looked at
+    // again, since another widget may have come in while the question was open.
+    if staged.source_changed || comes_from_elsewhere(app, &staged.manifest.id, &staged.source) {
+        crate::widget_settings::forget(app, &staged.manifest.id, &staged.manifest.settings)?;
+        crate::widget_storage::forget(app, &staged.manifest.id)?;
     }
     let (id, source) = (staged.manifest.id.clone(), staged.source.clone());
-    let target_app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || install(&target_app, staged))
-        .await
-        .map_err(|e| e.to_string())??;
-    let widgets = widgets::reload(&app);
-    record_source(&app, &id, source)?;
-    Ok(widgets)
+    install(app, staged)?;
+    let recorded = record_source(app, &id, source);
+    let widgets = widgets::reload(app);
+    recorded.map(|()| widgets)
 }
 
 /// Installs a newer version of an installed widget from the library without asking; the caller
@@ -205,8 +221,13 @@ fn check_listed(listed: Option<&Entry>, manifest: &WidgetManifest) -> Result<(),
 }
 
 /// Where the widget with this id was installed from, if Lizun knows.
-pub fn source_of(app: &AppHandle, id: &str) -> Option<String> {
+pub fn source_of<R: Runtime>(app: &AppHandle<R>, id: &str) -> Option<String> {
     app.state::<Installer>().sources.lock().unwrap().get(id).cloned()
+}
+
+/// Whether the widget was installed from an archive or a folder on this computer.
+pub fn is_from_this_computer<R: Runtime>(app: &AppHandle<R>, id: &str) -> bool {
+    source_of(app, id).as_deref() == Some(LOCAL_SOURCE)
 }
 
 #[tauri::command]

@@ -50,6 +50,10 @@ them: click **More info**, then **Run anyway**.
   [docs/widgets.md](docs/widgets.md)). Settings > Library installs the ones from the
   [widget catalog](docs/widget-catalog.md) with one click; a GitHub link, a zip archive or a
   folder works for any other.
+- AI agents make widgets for you: turn on Settings > AI agents, paste the prompt from there into
+  Claude Code, Codex or another agent that speaks MCP, and tell it what you want to see. It writes
+  the widget, installs it after you agree in the island, reads its errors and looks at a picture
+  of it (see [ADR 0014](docs/adr/0014-ai-agents.md)).
 - Lizun and the widgets from the library update by themselves while the computer is idle
   (Settings > About turns it off, or looks for a new version right away).
 - Widgets can be dragged into another order or a second row and hidden, right in the island

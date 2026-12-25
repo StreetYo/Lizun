@@ -64,13 +64,37 @@ pub fn read_clipboard(kinds: Kinds) -> Result<Option<Clip>, ()> {
 }
 
 pub fn write_clipboard_text(owner: &WebviewWindow, text: &str) -> Result<(), String> {
+    write_text(owner.hwnd().map_err(|e| e.to_string())?, text, false)
+}
+
+/// Puts a text with a secret in it on the clipboard, marked so that clipboard histories leave
+/// it out.
+pub fn write_clipboard_private(owner: &WebviewWindow, text: &str) -> Result<(), String> {
+    write_text(owner.hwnd().map_err(|e| e.to_string())?, text, true)
+}
+
+/// Formats that keep a text out of clipboard histories: `is_private` looks for the first two,
+/// Windows' own history for all three.
+const PRIVATE_FORMATS: [PCWSTR; 3] = [
+    w!("ExcludeClipboardContentFromMonitorProcessing"),
+    w!("CanIncludeInClipboardHistory"),
+    w!("CanUploadToCloudClipboard"),
+];
+
+fn write_text(owner: HWND, text: &str, private: bool) -> Result<(), String> {
     let mut units: Vec<u16> = text.encode_utf16().collect();
     units.push(0);
     let bytes: Vec<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-    let _open = Opened::new(Some(owner.hwnd().map_err(|e| e.to_string())?)).ok_or(BUSY)?;
+    let _open = Opened::new(Some(owner)).ok_or(BUSY)?;
     // SAFETY: the clipboard is open for this window.
     unsafe { EmptyClipboard() }.map_err(|e| e.to_string())?;
-    put(CF_UNICODETEXT, &bytes)
+    put(CF_UNICODETEXT, &bytes)?;
+    if private {
+        for name in PRIVATE_FORMATS {
+            put(format(name).ok_or("the clipboard cannot mark a text as private")?, &[0; 4])?;
+        }
+    }
+    Ok(())
 }
 
 /// Puts a picture on the clipboard as a bitmap, which every app reads, and as the PNG it is
@@ -304,6 +328,41 @@ fn picture_to_dib(picture: &Picture) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every window station has a clipboard of its own, so this one leaves the user's alone.
+    /// Moving there concerns the whole process; run it by itself:
+    /// `cargo test marks_a_private_text -- --ignored`.
+    #[test]
+    #[ignore]
+    fn marks_a_private_text() {
+        use windows::Win32::System::StationsAndDesktops::{
+            CreateDesktopW, CreateWindowStationW, DESKTOP_CONTROL_FLAGS, SetProcessWindowStation, SetThreadDesktop,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE};
+
+        const ALL: u32 = 0x1000_0000; // GENERIC_ALL
+        // SAFETY: plain calls with valid arguments; the handles live until the process ends.
+        let owner = unsafe {
+            let station = CreateWindowStationW(PCWSTR::null(), 0, ALL, None).unwrap();
+            SetProcessWindowStation(station).unwrap();
+            let desktop = CreateDesktopW(w!("test"), PCWSTR::null(), None, DESKTOP_CONTROL_FLAGS(0), ALL, None).unwrap();
+            SetThreadDesktop(desktop).unwrap();
+            let (style, ex_style) = (WINDOW_STYLE(0), WINDOW_EX_STYLE(0));
+            CreateWindowExW(ex_style, w!("STATIC"), None, style, 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None).unwrap()
+        };
+        let read = || read_clipboard(Kinds { text: true, pictures: true, files: true }).unwrap();
+        assert!(read().is_none(), "a clipboard of its own starts empty");
+        write_text(owner, "Привет", false).unwrap();
+        assert!(matches!(read(), Some(Clip::Text(text)) if text == "Привет"));
+
+        write_text(owner, "секрет", true).unwrap();
+        assert!(read().is_none(), "Lizun's own history leaves it out");
+        let _open = Opened::new(Some(owner)).unwrap();
+        assert_eq!(data(CF_UNICODETEXT).unwrap()[..2], 'с'.encode_utf16(&mut [0]).first().unwrap().to_le_bytes());
+        for name in PRIVATE_FORMATS {
+            assert_eq!(data(format(name).unwrap()).unwrap()[..4], [0; 4]);
+        }
+    }
 
     #[test]
     fn bitmaps_survive_the_round_trip() {

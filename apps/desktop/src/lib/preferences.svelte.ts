@@ -49,6 +49,10 @@ export interface Preferences {
   browserMedia: boolean;
   /** Port the extension connects to (1024–65535). */
   browserMediaPort: number;
+  /** Let AI agents such as Claude Code and Codex connect (see src-tauri/src/agents). */
+  agents: boolean;
+  /** Port the agents connect to (1024–65535). */
+  agentPort: number;
   /** Order of the widgets in the island and which of them are shown (see lib/widgets/layout.svelte.ts). */
   widgets: WidgetSlot[];
   /** Keep a history of copied text and pictures for the island's Clipboard tab. */
@@ -83,6 +87,8 @@ const DEFAULTS: Preferences = {
   openDelayMs: 100,
   browserMedia: true,
   browserMediaPort: 6869,
+  agents: false,
+  agentPort: 6870,
   widgets: [],
   clipboardHistory: true,
   clipboardText: true,
