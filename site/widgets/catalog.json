@@ -692,6 +692,90 @@
       }
     },
     {
+      "repository": "StreetYo/lizun-translator",
+      "commit": "2b1a65fef336f10dd747dadd85ccdb4ec5740a44",
+      "picture": "media/w-translator.jpg",
+      "manifest": {
+        "id": "lizun.translator",
+        "name": "Translator",
+        "version": "1.0.0",
+        "author": "Lizun",
+        "description": "Translate text between languages right in the island, with Google Translate, DeepL or MyMemory",
+        "entry": "index.html",
+        "width": 440,
+        "permissions": [
+          "storage",
+          "clipboard:write"
+        ],
+        "network": [
+          "https://translate.googleapis.com",
+          "https://api-free.deepl.com",
+          "https://api.deepl.com",
+          "https://api.mymemory.translated.net"
+        ],
+        "settings": [
+          {
+            "key": "service",
+            "type": "select",
+            "label": "Translate with",
+            "default": "google",
+            "options": [
+              {
+                "value": "google",
+                "label": "Google Translate"
+              },
+              {
+                "value": "deepl",
+                "label": "DeepL (needs a key)"
+              },
+              {
+                "value": "mymemory",
+                "label": "MyMemory"
+              }
+            ]
+          },
+          {
+            "key": "deeplKey",
+            "type": "secret",
+            "label": "DeepL API key",
+            "description": "Only for DeepL. A free key from deepl.com/pro-api gives 500,000 characters a month.",
+            "placeholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx"
+          },
+          {
+            "key": "live",
+            "type": "toggle",
+            "label": "Translate as you type",
+            "description": "Otherwise press Enter to translate.",
+            "default": true
+          }
+        ],
+        "locales": {
+          "ru": {
+            "name": "Переводчик",
+            "description": "Перевод текста между языками прямо в острове, через Google Переводчик, DeepL или MyMemory",
+            "settings": {
+              "service": {
+                "label": "Переводить через",
+                "options": {
+                  "google": "Google Переводчик",
+                  "deepl": "DeepL (нужен ключ)",
+                  "mymemory": "MyMemory"
+                }
+              },
+              "deeplKey": {
+                "label": "Ключ DeepL API",
+                "description": "Только для DeepL. Бесплатный ключ с deepl.com/pro-api даёт 500 000 символов в месяц."
+              },
+              "live": {
+                "label": "Переводить по мере ввода",
+                "description": "Иначе перевод по Enter."
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "repository": "StreetYo/lizun-weather",
       "commit": "5349f2c30652ed7dc7c7b32f28980dbb4b025816",
       "picture": "media/w-weather.jpg",

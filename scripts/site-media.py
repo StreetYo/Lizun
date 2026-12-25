@@ -110,11 +110,13 @@ def build(alpha: Path, widgets: Path, wall: Path, dest: Path):
         clip(alpha, wall, dest / f"{name}.mp4", start, end, feature_crop, 800)
         poster(dest / f"{name}.mp4", dest / f"{name}.jpg", at)
 
-    # Widgets: every recording has the island centred at the top, at most 736 wide.
-    widget_crop = (560, 0, 880, 520)
+    # Widgets: every recording has the island centred at the top, mostly at most 736 wide. A wider
+    # one (the translator) is cropped wider in the same proportions, so its edges stay visible.
     for mov in sorted(widgets.glob("*.mov")):
         out = dest / f"w-{mov.stem}.mp4"
-        clip(mov, wall, out, 0, 99, widget_crop, 640)
+        island = json.loads(mov.with_suffix(".json").read_text(encoding="utf-8"))["islandBox"]["w"]
+        cw = max(880, island + 124)
+        clip(mov, wall, out, 0, 99, ((W - cw) // 2, 0, cw, cw * 520 // 880), 640)
         poster(out, dest / f"w-{mov.stem}.jpg", 2.5)
 
 
