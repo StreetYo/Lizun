@@ -207,7 +207,7 @@
       "showOnMusic": "Bei Musikwechsel anzeigen",
       "showOnMusicHint": "Die Mini-Insel erscheint, wenn ein Titel beginnt, pausiert oder wechselt.",
       "showOnEyeMoods": "Anzeigen, wenn die Augen reagieren",
-      "showOnEyeMoodsHint": "Die Mini-Insel erscheint, wenn die Augen einen Grund zum Reagieren haben: Du hast etwas kopiert, ein Timer ist abgelaufen oder ein Termin beginnt gleich.",
+      "showOnEyeMoodsHint": "Die Mini-Insel erscheint, wenn die Augen einen Grund zum Reagieren haben: Ein Timer ist abgelaufen oder ein Termin beginnt gleich.",
       "makeWay": "Dem Mauszeiger ausweichen",
       "makeWayHint": "Die Mini-Insel verschwindet, wenn der Mauszeiger in die Nähe kommt. So kannst du anklicken, was dahinter liegt.",
       "makeWayDistance": "Abstand",
@@ -227,7 +227,7 @@
       "idleEyes": "Augen, wenn es nichts zu zeigen gibt",
       "idleEyesHint": "Ohne Musik, Dateien oder Widget-Aktivität verschwindet die Mini-Insel nicht im oberen Rand, sondern bleibt als Augenpaar da, das sich umschaut und blinzelt.",
       "eyeMoods": "Stimmungen",
-      "eyeMoodsHint": "Die Augen dösen ein, wenn du weg bist, wiegen sich zur Musik, freuen sich über erledigte Aufgaben und abgelaufene Timer, zwinkern, wenn du etwas kopierst, und folgen ab und zu der Maus.",
+      "eyeMoodsHint": "Die Augen dösen ein, wenn du weg bist, wiegen sich zur Musik, freuen sich über erledigte Aufgaben und abgelaufene Timer und folgen ab und zu der Maus.",
       "opening": "Öffnen",
       "hoverDelay": "Verzögerung",
       "hoverDelayHint": "Wie lange der Mauszeiger am oberen Rand bleiben muss, bis sich die Insel öffnet, von {min} bis {max} Sekunden. Eine längere Verzögerung verhindert versehentliches Öffnen."

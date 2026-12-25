@@ -207,7 +207,7 @@
       "showOnMusic": "Mostra quando cambia la musica",
       "showOnMusicHint": "La mini isola compare quando un brano parte, va in pausa o cambia.",
       "showOnEyeMoods": "Mostra quando gli occhi reagiscono",
-      "showOnEyeMoodsHint": "La mini isola compare quando gli occhi hanno qualcosa a cui reagire: hai copiato qualcosa, è scaduto un timer o sta per iniziare un evento.",
+      "showOnEyeMoodsHint": "La mini isola compare quando gli occhi hanno qualcosa a cui reagire: è scaduto un timer o sta per iniziare un evento.",
       "makeWay": "Fai spazio al puntatore",
       "makeWayHint": "La mini isola si nasconde quando il puntatore si avvicina, così puoi fare clic su ciò che c’è dietro.",
       "makeWayDistance": "Distanza",
@@ -227,7 +227,7 @@
       "idleEyes": "Occhi quando non c’è niente da mostrare",
       "idleEyesHint": "Senza musica, file o attività dei widget, la mini isola resta fuori con un paio di occhi che si guardano intorno e sbattono le palpebre, invece di rientrare nel bordo superiore.",
       "eyeMoods": "Emozioni",
-      "eyeMoodsHint": "Gli occhi si appisolano quando non ci sei, ondeggiano a ritmo di musica, esultano quando finisci un’attività o scade un timer, fanno l’occhiolino quando copi qualcosa e ogni tanto seguono il mouse.",
+      "eyeMoodsHint": "Gli occhi si appisolano quando non ci sei, ondeggiano a ritmo di musica, esultano quando finisci un’attività o scade un timer e ogni tanto seguono il mouse.",
       "opening": "Apertura",
       "hoverDelay": "Tempo di attesa",
       "hoverDelayHint": "Per quanto tempo tenere il puntatore sul bordo superiore prima che l’isola si apra, da {min} a {max} secondi. Con un’attesa più lunga eviti di aprirla per sbaglio."

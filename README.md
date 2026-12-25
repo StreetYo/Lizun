@@ -18,11 +18,10 @@ them: click **More info**, then **Run anyway**.
 ## What works today (Windows)
 
 - Mini island with a pair of eyes that look around and blink. They have moods: they doze off when
-  you are away, sway to the music, smile when a task is done, wink when you copy something, get
-  curious about a file dragged nearby and now and then follow the mouse. With "Just the eyes" off
-  in Settings > General it shows live activities, a capsule as wide as what is in it: cover,
-  title and equalizer for the current track, files in the tray, and activities of widgets (the
-  To-do widget shows the next task).
+  you are away, sway to the music, smile when a task is done, get curious about a file dragged
+  nearby and now and then follow the mouse. With "Just the eyes" off in Settings > General it shows
+  live activities, a capsule as wide as what is in it: cover, title and equalizer for the current
+  track, files in the tray, and activities of widgets (the To-do widget shows the next task).
 - Point at the top edge of the screen to open the island: spring animation with a content blur-in,
   closes when the cursor leaves.
 - The mini island makes way: when the cursor comes near, it hides in the edge, so you can click what

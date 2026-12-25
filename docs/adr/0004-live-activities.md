@@ -38,11 +38,13 @@ A widget runs in a sandboxed iframe that lives in the open panel (ADR 0001). The
 - In "Hide after a delay" mode, an activity coming up brings the mini island out; updates to it
   do not.
 - **Eyes with moods** (since December 2026). The eyes react to what goes on: they follow the mouse
-  now and then, sleep, sway to the music, wink at a copy, are surprised by an event about to start.
+  now and then, sleep, sway to the music, are surprised by an event about to start.
   Widgets can only make them glad (`activity.celebrate()`), not pick a mood, for the same reason
   they do not draw their activity. The core reports what the page cannot see (`eyes.rs`): idle
   time, a drag, the processor and the battery all the time the eyes have moods, the place of the
   mouse only while they follow it. None of it is stored or given to widgets.
+  They used to wink at every copy too. People copy all day long, so it got on their nerves; the wink
+  was removed.
 
 ## Alternatives considered
 

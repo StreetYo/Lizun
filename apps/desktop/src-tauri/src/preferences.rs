@@ -89,7 +89,7 @@ pub struct Preferences {
     /// With nothing to show, the mini island stays out with a pair of eyes that look around
     /// and blink, instead of going into the edge.
     pub idle_eyes: bool,
-    /// The eyes react to what goes on: they sleep, enjoy the music, wink and so on.
+    /// The eyes react to what goes on: they sleep, enjoy the music and so on.
     pub eye_moods: bool,
     pub auto_hide_delay_ms: u32,
     /// In auto-hide mode, show the mini island when a track starts, pauses or changes.

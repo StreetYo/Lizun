@@ -2,7 +2,6 @@ import { untrack } from 'svelte';
 import { prefersReducedMotion } from 'svelte/motion';
 import { agents, type AgentNotice } from './agents.svelte';
 import { calendar } from './calendar.svelte';
-import { clipboardHistory } from './clipboard.svelte';
 import { fileTray } from './fileTray.svelte';
 import { COLLAPSED_HEIGHT } from './geometry';
 import { media } from './media.svelte';
@@ -46,7 +45,6 @@ const ACTS = {
   groove: { ms: 12 * SECOND, rank: 1 },
   focus: { ms: 6 * SECOND, rank: 1, comesOut: true },
   dizzy: { ms: 5 * SECOND, rank: 1, comesOut: true },
-  wink: { ms: 1.3 * SECOND, rank: 2, comesOut: true },
   sad: { ms: 4 * SECOND, rank: 2, comesOut: true },
   surprise: { ms: 3 * SECOND, rank: 3, comesOut: true, waits: true },
   joy: { ms: 2.6 * SECOND, rank: 3, comesOut: true, waits: true },
@@ -68,7 +66,7 @@ const HANGING_AROUND = { distance: 220, ms: 2.5 * SECOND };
 /** Something dragged this close to the island may be meant for it. */
 const EAGER_DISTANCE = 600;
 const WAIT_FOR_CLOSING_MS = 10 * SECOND;
-/** The same thing over and over, such as copying, brings the mini island out once in a while. */
+/** The same thing over and over, such as tasks being ticked off, brings the mini island out once in a while. */
 const OUT_AGAIN_MS = 10 * SECOND;
 const EVENT_SOON_MS = 5 * MINUTE;
 /** The core notices that the user has gone after this long (`AWAY_AFTER`). */
@@ -178,14 +176,6 @@ class Eyes {
     });
     $effect(() => {
       if (this.#timing) untrack(() => this.react('focus'));
-    });
-
-    let lastCopy = Date.now();
-    $effect(() => {
-      const copiedAt = clipboardHistory.entries[0]?.copiedAt ?? 0;
-      if (copiedAt <= lastCopy) return;
-      lastCopy = copiedAt;
-      untrack(() => this.react('wink'));
     });
 
     const icons = new Map<string, ActivityIcon | undefined>();

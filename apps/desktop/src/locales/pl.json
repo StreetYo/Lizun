@@ -217,7 +217,7 @@
       "showOnMusic": "Pokazuj, gdy zmienia się muzyka",
       "showOnMusicHint": "Miniwyspa pojawia się, gdy utwór się zaczyna, zatrzymuje lub zmienia.",
       "showOnEyeMoods": "Pokazuj, gdy oczka reagują",
-      "showOnEyeMoodsHint": "Miniwyspa pojawia się, gdy oczka mają na co zareagować: coś zostało skopiowane, minutnik skończył odliczać lub zaraz zacznie się wydarzenie.",
+      "showOnEyeMoodsHint": "Miniwyspa pojawia się, gdy oczka mają na co zareagować: minutnik skończył odliczać lub zaraz zacznie się wydarzenie.",
       "makeWay": "Ustępuj miejsca wskaźnikowi",
       "makeWayHint": "Miniwyspa chowa się, gdy wskaźnik jest blisko, więc możesz kliknąć to, co jest za nią.",
       "makeWayDistance": "Odległość",
@@ -237,7 +237,7 @@
       "idleEyes": "Oczka, gdy nie ma nic do pokazania",
       "idleEyesHint": "Bez muzyki, plików i aktywności widżetów miniwyspa nie chowa się w górnej krawędzi, tylko pokazuje parę oczek, które rozglądają się i mrugają.",
       "eyeMoods": "Nastroje",
-      "eyeMoodsHint": "Oczka drzemią, gdy cię nie ma, kołyszą się w rytm muzyki, cieszą się z ukończonych zadań i minutników, mrugają do ciebie, gdy coś kopiujesz, a czasem śledzą ruchy myszy.",
+      "eyeMoodsHint": "Oczka drzemią, gdy cię nie ma, kołyszą się w rytm muzyki, cieszą się z ukończonych zadań i minutników, a czasem śledzą ruchy myszy.",
       "opening": "Otwieranie",
       "hoverDelay": "Opóźnienie otwarcia",
       "hoverDelayHint": "Jak długo trzymać wskaźnik przy górnej krawędzi, zanim wyspa się otworzy: od {min} do {max} sekund. Dłuższe opóźnienie zapobiega przypadkowemu otwieraniu."

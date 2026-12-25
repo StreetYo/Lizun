@@ -152,15 +152,13 @@
     translate: 0 -6px;
   }
 
-  /* Shapes in place of the open eyes. The wink is one smiling eye. */
-  :is(.joy, .groove, .asleep, .love, .dizzy) .open,
-  .wink .eye:last-child .open {
+  /* Shapes in place of the open eyes. */
+  :is(.joy, .groove, .asleep, .love, .dizzy) .open {
     opacity: 0;
     scale: 1.2 0.2;
   }
 
   :is(.joy, .groove) .smile,
-  .wink .eye:last-child .smile,
   .asleep .shut,
   .love .heart,
   .dizzy .spiral {
@@ -222,8 +220,8 @@
     animation: blink 11s linear infinite;
   }
 
-  /* A blink would spoil these. */
-  .awake:is(.wink, .surprise) .open {
+  /* A blink would spoil it. */
+  .awake.surprise .open {
     animation: none;
   }
 

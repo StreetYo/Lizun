@@ -207,7 +207,7 @@
       "showOnMusic": "Müzik değişince göster",
       "showOnMusicHint": "Bir parça başladığında, duraklatıldığında veya değiştiğinde mini ada görünür.",
       "showOnEyeMoods": "Gözler tepki verince göster",
-      "showOnEyeMoodsHint": "Gözlerin tepki vereceği bir şey olduğunda mini ada görünür: bir şey kopyaladınız, bir zamanlayıcı bitti veya bir etkinlik başlamak üzere.",
+      "showOnEyeMoodsHint": "Gözlerin tepki vereceği bir şey olduğunda mini ada görünür: bir zamanlayıcı bitti veya bir etkinlik başlamak üzere.",
       "makeWay": "Fare işaretçisine yol ver",
       "makeWayHint": "İşaretçi yaklaşınca mini ada gizlenir, böylece arkasındakine tıklayabilirsiniz.",
       "makeWayDistance": "Mesafe",
@@ -227,7 +227,7 @@
       "idleEyes": "Gösterecek bir şey yokken gözler",
       "idleEyesHint": "Müzik, dosya veya widget etkinliği yokken mini ada üst kenara çekilmez, etrafa bakan ve kırpışan bir çift gözle yerinde kalır.",
       "eyeMoods": "Ruh halleri",
-      "eyeMoodsHint": "Gözler siz yokken uyuklar, müzikle sallanır, biten görevlere ve zamanlayıcılara sevinir, bir şey kopyaladığınızda göz kırpar ve ara sıra fareyi izler.",
+      "eyeMoodsHint": "Gözler siz yokken uyuklar, müzikle sallanır, biten görevlere ve zamanlayıcılara sevinir ve ara sıra fareyi izler.",
       "opening": "Açılma",
       "hoverDelay": "Bekleme süresi",
       "hoverDelayHint": "Ada açılmadan önce işaretçinin üst kenarda ne kadar bekleyeceği, {min} ile {max} saniye arasında. Daha uzun bir süre, adanın yanlışlıkla açılmasını önler."

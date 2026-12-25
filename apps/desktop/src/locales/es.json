@@ -207,7 +207,7 @@
       "showOnMusic": "Mostrar al cambiar la música",
       "showOnMusicHint": "La miniisla aparece cuando una canción empieza, se pausa o cambia.",
       "showOnEyeMoods": "Mostrar cuando los ojitos reaccionan",
-      "showOnEyeMoodsHint": "La miniisla aparece cuando los ojitos tienen algo a lo que reaccionar: copiaste algo, terminó un temporizador o un evento está por empezar.",
+      "showOnEyeMoodsHint": "La miniisla aparece cuando los ojitos tienen algo a lo que reaccionar: terminó un temporizador o un evento está por empezar.",
       "makeWay": "Dejar paso al puntero",
       "makeWayHint": "La miniisla se esconde cuando se acerca el puntero, para que puedas hacer clic en lo que hay detrás.",
       "makeWayDistance": "Distancia",
@@ -227,7 +227,7 @@
       "idleEyes": "Ojitos cuando no hay nada que mostrar",
       "idleEyesHint": "Sin música, archivos ni actividad de widgets, la miniisla no se mete en el borde superior: se queda a la vista con un par de ojitos que miran a su alrededor y parpadean.",
       "eyeMoods": "Emociones",
-      "eyeMoodsHint": "Los ojitos se duermen cuando no estás, se mecen con la música, celebran las tareas y los temporizadores terminados, te guiñan cuando copias algo y a veces siguen el mouse.",
+      "eyeMoodsHint": "Los ojitos se duermen cuando no estás, se mecen con la música, celebran las tareas y los temporizadores terminados y a veces siguen el mouse.",
       "opening": "Apertura",
       "hoverDelay": "Espera para abrir",
       "hoverDelayHint": "Cuánto tiempo mantener el puntero en el borde superior antes de que se abra la isla, de {min} a {max} segundos. Una espera más larga evita que se abra sin querer."

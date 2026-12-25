@@ -207,7 +207,7 @@
       "showOnMusic": "Show on music changes",
       "showOnMusicHint": "The mini island appears when a track starts, pauses or changes.",
       "showOnEyeMoods": "Show when the eyes react",
-      "showOnEyeMoodsHint": "The mini island appears when the eyes have something to react to: you copied something, a timer ended or an event is about to start.",
+      "showOnEyeMoodsHint": "The mini island appears when the eyes have something to react to: a timer ended or an event is about to start.",
       "makeWay": "Make way for the pointer",
       "makeWayHint": "The mini island hides when the pointer comes near, so you can click what is behind it.",
       "makeWayDistance": "Distance",
@@ -227,7 +227,7 @@
       "idleEyes": "Eyes when there is nothing to show",
       "idleEyesHint": "With no music, files or widget activity, the mini island stays out with a pair of eyes that look around and blink, instead of going into the top edge.",
       "eyeMoods": "Moods",
-      "eyeMoodsHint": "The eyes doze off when you are away, sway to the music, cheer for finished tasks and timers, wink when you copy something and now and then follow the mouse.",
+      "eyeMoodsHint": "The eyes doze off when you are away, sway to the music, cheer for finished tasks and timers, and now and then follow the mouse.",
       "opening": "Opening",
       "hoverDelay": "Hover delay",
       "hoverDelayHint": "How long to hold the pointer at the top edge before the island opens, from {min} to {max} seconds. A longer delay prevents accidental opens."

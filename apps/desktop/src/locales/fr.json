@@ -207,7 +207,7 @@
       "showOnMusic": "Afficher quand la musique change",
       "showOnMusicHint": "La mini-île apparaît quand un morceau démarre, se met en pause ou change.",
       "showOnEyeMoods": "Afficher quand les yeux réagissent",
-      "showOnEyeMoodsHint": "La mini-île apparaît quand les yeux ont de quoi réagir : vous avez copié quelque chose, un minuteur est terminé ou un événement va commencer.",
+      "showOnEyeMoodsHint": "La mini-île apparaît quand les yeux ont de quoi réagir : un minuteur est terminé ou un événement va commencer.",
       "makeWay": "Laisser la place au pointeur",
       "makeWayHint": "La mini-île se cache quand le pointeur s’approche, pour que vous puissiez cliquer sur ce qui se trouve derrière.",
       "makeWayDistance": "Distance",
@@ -227,7 +227,7 @@
       "idleEyes": "Des yeux quand il n’y a rien à montrer",
       "idleEyesHint": "Sans musique, ni fichiers, ni activité de widget, la mini-île reste visible avec une paire d’yeux qui regardent autour d’eux et clignent, au lieu de rentrer dans le bord supérieur.",
       "eyeMoods": "Humeurs",
-      "eyeMoodsHint": "Les yeux s’assoupissent quand vous n’êtes pas là, se balancent au rythme de la musique, se réjouissent quand une tâche ou un minuteur se termine, font un clin d’œil quand vous copiez quelque chose et suivent parfois la souris.",
+      "eyeMoodsHint": "Les yeux s’assoupissent quand vous n’êtes pas là, se balancent au rythme de la musique, se réjouissent quand une tâche ou un minuteur se termine et suivent parfois la souris.",
       "opening": "Ouverture",
       "hoverDelay": "Délai de survol",
       "hoverDelayHint": "Combien de temps garder le pointeur sur le bord supérieur avant que l’île s’ouvre, de {min} à {max} secondes. Un délai plus long évite les ouvertures accidentelles."

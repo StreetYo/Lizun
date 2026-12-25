@@ -207,7 +207,7 @@
       "showOnMusic": "Mostrar quando a música mudar",
       "showOnMusicHint": "A mini-ilha aparece quando uma faixa começa, pausa ou muda.",
       "showOnEyeMoods": "Mostrar quando os olhinhos reagirem",
-      "showOnEyeMoodsHint": "A mini-ilha aparece quando os olhinhos têm a que reagir: você copiou algo, um timer terminou ou um evento está para começar.",
+      "showOnEyeMoodsHint": "A mini-ilha aparece quando os olhinhos têm a que reagir: um timer terminou ou um evento está para começar.",
       "makeWay": "Sair da frente do ponteiro",
       "makeWayHint": "A mini-ilha se esconde quando o ponteiro chega perto, para você poder clicar no que está atrás dela.",
       "makeWayDistance": "Distância",
@@ -227,7 +227,7 @@
       "idleEyes": "Olhinhos quando não há nada para mostrar",
       "idleEyesHint": "Sem música, arquivos nem atividade de widgets, a mini-ilha não some na borda superior: continua à vista com um par de olhinhos que olham em volta e piscam.",
       "eyeMoods": "Emoções",
-      "eyeMoodsHint": "Os olhinhos cochilam quando você não está, balançam com a música, comemoram tarefas e timers concluídos, dão uma piscadinha quando você copia algo e às vezes seguem o mouse.",
+      "eyeMoodsHint": "Os olhinhos cochilam quando você não está, balançam com a música, comemoram tarefas e timers concluídos e às vezes seguem o mouse.",
       "opening": "Abertura",
       "hoverDelay": "Espera para abrir",
       "hoverDelayHint": "Quanto tempo manter o ponteiro na borda superior até a ilha abrir, de {min} a {max} segundos. Uma espera maior evita que ela abra sem querer."
