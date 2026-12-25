@@ -10,14 +10,16 @@ use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use tauri::AppHandle;
 
-use super::{picture, question};
+use super::notices::{self, Event};
+use super::setup::{self, Feature};
+use super::{Agents, picture, question};
 use crate::widget_catalog::asks_for_more;
 use crate::widget_install::{self, InstallSource};
 use crate::widget_log::{self, Level, Log};
 use crate::widgets::{self, InstalledWidget};
 
-/// Handed to the agent when it connects.
-pub const INSTRUCTIONS: &str = "Lizun is a \"dynamic island\" for the desktop: a black panel at the top of the user's screen \
+/// Handed to the agent when it connects, followed by what it has not set up yet.
+const INSTRUCTIONS: &str = "Lizun is a \"dynamic island\" for the desktop: a black panel at the top of the user's screen \
 that opens on hover and holds widgets. With these tools you make widgets for it: small web pages in a sandboxed frame.
 
 When the user asks for a widget (or for something that should live in Lizun or the island):
@@ -28,6 +30,26 @@ When the user asks for a widget (or for something that should live in Lizun or t
 updates that ask for no new access are installed without a question.
 
 These tools cannot change Lizun's settings, read secrets or remove widgets; the user does that in Lizun.";
+
+/// What an agent reads at the start of a session. An open session goes on with what it read then,
+/// so anything that must reach one belongs into the answer of a tool.
+pub fn instructions(missing: &[&Feature]) -> String {
+    match offer(missing) {
+        Some(offer) => format!("{INSTRUCTIONS}\n\n{offer}"),
+        None => INSTRUCTIONS.to_string(),
+    }
+}
+
+/// Has the agent offer the user what a newer Lizun can do with its help.
+fn offer(missing: &[&Feature]) -> Option<String> {
+    (!missing.is_empty()).then(|| {
+        format!(
+            "Lizun has learned something that you have not set up yet: {}. When the user next asks for something in Lizun, or about \
+             Lizun, offer to set it up with agent_setup. Do not bring it up otherwise.",
+            setup::names(missing)
+        )
+    })
+}
 
 /// What the guide starts with; the full documentation follows.
 const GUIDE_FOR_AGENTS: &str = include_str!("../../../../../docs/widgets-for-agents.md");
@@ -107,19 +129,79 @@ pub fn definitions() -> Value {
             "inputSchema": no_arguments,
             "annotations": { "readOnlyHint": true, "openWorldHint": false },
         },
+        {
+            "name": "agent_setup",
+            "title": "See what to set up for Lizun",
+            "description": "What to add to your own configuration so that Lizun can do more for the user, such as hooks. This changes with \
+                Lizun's updates. Call it when the user asks you to update your connection to Lizun, or agrees to it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "settled": {
+                        "type": "array", "items": { "type": "string" },
+                        "description": "Afterwards: the names of what you have set up, and of what the user does not want",
+                    },
+                },
+                "additionalProperties": false,
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+        },
+        {
+            "name": "agent_notice",
+            "title": "Tell the user how you are getting on",
+            "description": "Shows the user in the island that you are done, need them or were stopped by an error. Your hooks call it, so \
+                do not call it yourself unless the user asks you to tell them in the island.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "event": { "type": "string", "description": "done, waiting or failed; a hook passes the name of its event" },
+                    "folder": { "type": "string", "description": "The folder you work in; the user sees its name" },
+                    "session": { "type": "string", "description": "Your session's id; a newer notice of a session replaces the earlier one" },
+                },
+                "required": ["event"],
+                "additionalProperties": false,
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+        },
     ])
 }
 
-/// Runs a tool; `None` when there is no such tool.
-pub fn call(app: &AppHandle, agent: &str, tool: &str, arguments: &Value) -> Option<Value> {
+/// Runs a tool; `None` when there is no such tool. `program` finds the program the agent runs in.
+pub fn call(
+    agents: &Agents,
+    agent: &str,
+    program: impl FnOnce() -> Option<u32>,
+    tool: &str,
+    arguments: &Value,
+) -> Option<Value> {
+    let app = &agents.app;
+    let missing = || agents.book.missing(agent, &crate::preferences::current(app));
     let answer = match tool {
-        "widget_guide" => Ok(vec![text(format!("{GUIDE_FOR_AGENTS}\n\n---\n\n{GUIDE}"))]),
+        "widget_guide" => {
+            let guide = text(format!("{GUIDE_FOR_AGENTS}\n\n---\n\n{GUIDE}"));
+            Ok(offer(&missing()).map(text).into_iter().chain([guide]).collect())
+        }
         "widget_list" => Ok(vec![text(list(app))]),
         "widget_install" => argument(arguments, "path").and_then(|path| install(app, agent, path)),
         "widget_logs" => argument(arguments, "id").and_then(|id| logs(app, id)),
         "widget_screenshot" => argument(arguments, "id").and_then(|id| {
             let wait = arguments["wait_ms"].as_u64().unwrap_or(DEFAULT_WAIT_MS).min(MAX_WAIT_MS);
             screenshot(app, id, Duration::from_millis(wait))
+        }),
+        "agent_setup" => {
+            let settled: Vec<&str> = arguments["settled"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            agents.settle(agent, &settled);
+            Ok(vec![text(steps(&missing()))])
+        }
+        "agent_notice" => argument(arguments, "event").and_then(|event| {
+            if Event::is_hook(event) {
+                agents.settle(agent, &[setup::NOTICES]);
+            }
+            let event = Event::named(event).ok_or_else(|| format!("\"{event}\" is not an event; use done, waiting or failed"))?;
+            let said = |name: &str| arguments[name].as_str().unwrap_or_default();
+            notices::tell(app, agent, event, said("folder"), said("session"), program);
+            // Hooks read the answer as JSON that may tell the agent to go on; this says nothing.
+            Ok(vec![text("{}")])
         }),
         _ => return None,
     };
@@ -128,6 +210,20 @@ pub fn call(app: &AppHandle, agent: &str, tool: &str, arguments: &Value) -> Opti
         Ok(content) => json!({ "content": content, "isError": false }),
         Err(err) => json!({ "content": [text(err)], "isError": true }),
     })
+}
+
+/// What the agent has to do to its configuration.
+fn steps(missing: &[&Feature]) -> String {
+    if missing.is_empty() {
+        return "Everything is set up.".into();
+    }
+    let steps: String = missing.iter().map(|feature| format!("## {}\n\n{}", feature.id, feature.steps())).collect();
+    let ids: Vec<&str> = missing.iter().map(|feature| feature.id).collect();
+    format!(
+        "This changes your own configuration, so do it only if the user has asked for it or agrees.\n\n{steps}When this is done, or if the \
+         user does not want it, call agent_setup with {}, so that nobody asks about it again.",
+        json!({ "settled": ids })
+    )
 }
 
 fn text(text: impl Into<String>) -> Value {
@@ -306,8 +402,30 @@ mod tests {
             assert!(!tool["description"].as_str().unwrap().contains("  "), "{name}: a line of the description lost its backslash");
         }
         // Claude Code cuts longer instructions, and hands the model a file instead of a longer result.
-        assert!(INSTRUCTIONS.chars().count() < 4_096);
+        assert!(instructions(&setup::wanted(&Default::default())).chars().count() < 4_096);
         assert!(GUIDE_FOR_AGENTS.chars().count() + GUIDE.chars().count() < 49_000);
+    }
+
+    /// Agents keep the hooks they once got, whatever Lizun they talk to later.
+    #[test]
+    fn hooks_set_up_by_earlier_versions_still_fit() {
+        let definitions = definitions();
+        let tool = definitions.as_array().unwrap().iter().find(|tool| tool["name"] == "agent_notice").unwrap();
+        // Since 0.1.7: {"event": "${hook_event_name}", "folder": "${cwd}", "session": "${session_id}"}.
+        for field in ["event", "folder", "session"] {
+            assert_eq!(tool["inputSchema"]["properties"][field]["type"], "string", "{field}");
+        }
+        assert_eq!(tool["inputSchema"]["required"], json!(["event"]));
+    }
+
+    #[test]
+    fn offers_only_what_is_missing() {
+        assert_eq!(instructions(&[]), INSTRUCTIONS);
+        assert_eq!(steps(&[]), "Everything is set up.");
+        let missing = setup::wanted(&Default::default());
+        assert!(instructions(&missing).contains("offer to set it up with agent_setup"));
+        let steps = steps(&missing);
+        assert!(steps.contains("\"tool\": \"agent_notice\"") && steps.contains(r#"agent_setup with {"settled":["notices"]}"#), "{steps}");
     }
 
     #[test]

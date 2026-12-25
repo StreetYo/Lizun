@@ -16,6 +16,8 @@ const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct Request {
     pub method: String,
     pub path: String,
+    /// What follows the `?` of the address.
+    pub query: String,
     /// Names in lowercase.
     headers: Vec<(String, String)>,
     pub body: Vec<u8>,
@@ -99,9 +101,11 @@ fn parse_head(received: &[u8]) -> Result<Option<(Request, usize)>, ()> {
     let mut headers = [httparse::EMPTY_HEADER; MAX_HEADERS];
     let mut parsed = httparse::Request::new(&mut headers);
     let httparse::Status::Complete(length) = parsed.parse(received).map_err(|_| ())? else { return Ok(None) };
+    let (path, query) = parsed.path.map_or(("", ""), |target| target.split_once('?').unwrap_or((target, "")));
     let request = Request {
         method: parsed.method.unwrap_or_default().to_string(),
-        path: parsed.path.unwrap_or_default().split('?').next().unwrap_or_default().to_string(),
+        path: path.to_string(),
+        query: query.to_string(),
         headers: parsed
             .headers
             .iter()
@@ -153,6 +157,7 @@ pub fn request(method: &str, path: &str, headers: &[(&str, &str)], body: &str) -
     Request {
         method: method.into(),
         path: path.into(),
+        query: String::new(),
         headers: headers.iter().map(|(name, value)| (name.to_ascii_lowercase(), value.to_string())).collect(),
         body: body.as_bytes().to_vec(),
     }
@@ -200,7 +205,7 @@ mod tests {
     fn reads_a_request_that_comes_in_pieces() {
         let mut client = client(&["POST /mcp?x=1 HT", "TP/1.1\r\nHost: a\r\nContent-Le", "ngth: 7\r\n\r\n{\"a\"", ":1}extra"]);
         let request = read_from(&mut client).unwrap().unwrap();
-        assert_eq!((request.method.as_str(), request.path.as_str()), ("POST", "/mcp"));
+        assert_eq!((request.method.as_str(), request.path.as_str(), request.query.as_str()), ("POST", "/mcp", "x=1"));
         assert_eq!(request.header("host"), Some("a"));
         assert_eq!(request.body, b"{\"a\":1}");
         assert!(client.receives.is_empty());

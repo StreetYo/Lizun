@@ -1,3 +1,4 @@
+import { agents, type AgentNotice } from './agents.svelte';
 import { fileTray } from './fileTray.svelte';
 import { media } from './media.svelte';
 import { preferences } from './preferences.svelte';
@@ -11,8 +12,9 @@ export type MiniActivity =
   | { kind: 'tray'; count: number }
   | { kind: 'widget'; widgetId: string; activity: LiveActivity };
 
-/** What the closed island shows; the eyes look around and blink. */
-export type MiniContent = MiniActivity | { kind: 'eyes' };
+/** What the closed island shows: the eyes, which look around and blink, alone or with what an AI
+ * agent has just said, or something going on. */
+export type MiniContent = MiniActivity | { kind: 'eyes' } | { kind: 'notice'; notice: AgentNotice };
 
 const EYES: MiniContent = { kind: 'eyes' };
 
@@ -30,9 +32,10 @@ class MiniIsland {
     return null;
   });
 
-  /** The eyes alone, unless the settings let the activity show. Null when there is nothing to
-   * show, and the mini island then goes into the edge. */
+  /** What an agent has just said, or else the eyes alone, unless the settings let the activity
+   * show. Null when there is nothing to show, and the mini island then goes into the edge. */
   content = $derived.by((): MiniContent | null => {
+    if (agents.announced) return { kind: 'notice', notice: agents.announced };
     if (preferences.value.eyesOnly) return EYES;
     return this.activity ?? (preferences.value.idleEyes ? EYES : null);
   });

@@ -1,5 +1,7 @@
 /** Fake backend for previewing the island in a plain browser. */
 
+import type { AgentNotice } from './agents.svelte';
+
 function sampleArtwork(): string {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 160;
@@ -34,6 +36,7 @@ let mockPreferences: unknown = {
   browserMediaPort: 6869,
   agents: false,
   agentPort: 6870,
+  agentNotices: true,
   widgets: [],
   clipboardHistory: true,
   clipboardText: true,
@@ -115,6 +118,18 @@ function mockCalendar(): unknown {
   return { configured: true, loading: false, events, error: null, updatedAt: Date.now(), timeZone };
 }
 /** An agent's question whether it may install a widget. */
+/** `?notice=done`, `waiting`, `failed` or `news`, or several with commas, shows what agents said. */
+function mockNotices(): AgentNotice[] {
+  const events = new URLSearchParams(location.search).get('notice')?.split(',') ?? [];
+  return events.map((event, index) => ({
+    id: events.length - index,
+    agent: index % 2 ? 'Codex' : 'Claude Code',
+    event: event as AgentNotice['event'],
+    detail: event === 'news' ? 'уведомления' : index % 2 ? 'lizun-widgets' : 'lizun',
+    at: Date.now() - index * 60_000,
+  }));
+}
+
 const MOCK_QUESTION = {
   agent: 'Claude Code',
   token: 1,
@@ -288,7 +303,11 @@ export async function mockInvoke<T>(command: string, args?: Record<string, unkno
     case 'browser_media_status':
       return { enabled: true, port: 6869, listening: true, error: null, browsers: [] } as T;
     case 'agents_status':
-      return { enabled: true, port: 6870, listening: true, error: null, agents: [{ name: 'Claude Code', at: startedAt }] } as T;
+      return { enabled: true, port: 6870, listening: true, error: null, agents: [{ name: 'Claude Code', at: startedAt, missing: ['notices'] }, { name: 'Codex', at: null, missing: [] }] } as T;
+    case 'agents_notices': {
+      const notices = mockNotices();
+      return { notices, latest: notices[0] ?? null } as T;
+    }
     case 'agents_question':
       // `?ask` shows an agent's question in the island.
       return (new URLSearchParams(location.search).has('ask') ? MOCK_QUESTION : null) as T;

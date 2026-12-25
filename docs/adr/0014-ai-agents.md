@@ -74,5 +74,6 @@ for one, if the agent could do the rest.
   `docs/widgets-for-agents.md`.
 - Agents pick up a new MCP server when they start, so the prompt has them ask for a restart.
 - Links, the clipboard and the keyboard need the user's click, so an agent cannot test them.
-- Messages from an agent, moods of the eyes and answering an agent's own questions from the island
-  can use the same connection later.
+- Messages from an agent and moods of the eyes use the same connection since
+  [ADR 0015](0015-notices-from-agents.md). Answering an agent's own questions from the island can
+  follow.

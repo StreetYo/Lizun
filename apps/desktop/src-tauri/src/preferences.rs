@@ -105,6 +105,8 @@ pub struct Preferences {
     pub agents: bool,
     /// Port the agents connect to.
     pub agent_port: u16,
+    /// Show in the island when an agent is done, needs the user or was stopped by an error.
+    pub agent_notices: bool,
     /// Order of the widgets in the island; each row shows its widgets in this order. Widgets
     /// missing from the list are shown in the first row after the listed ones; ids of widgets
     /// that are not installed right now are kept, so a widget that comes back takes its old place.
@@ -144,6 +146,7 @@ impl Default for Preferences {
             browser_media_port: crate::browser::DEFAULT_PORT,
             agents: false,
             agent_port: crate::agents::DEFAULT_PORT,
+            agent_notices: true,
             widgets: Vec::new(),
             clipboard_history: true,
             clipboard_text: true,
@@ -322,7 +325,7 @@ pub fn preferences_set(
     save(&path, &preferences)?;
     *store.0.lock().unwrap() = preferences.clone();
     crate::browser::configure(&app, preferences.browser_media, preferences.browser_media_port);
-    crate::agents::configure(&app, preferences.agents, preferences.agent_port);
+    crate::agents::configure(&app, &preferences);
     crate::i18n::apply(&app, &preferences.language);
     crate::clipboard::configure(&app, &preferences);
     crate::hotkeys::configure(&app, &preferences.hotkeys);
@@ -369,6 +372,7 @@ mod tests {
             browser_media_port: 7000,
             agents: true,
             agent_port: 7001,
+            agent_notices: false,
             widgets: vec![WidgetSlot { id: "builtin:media".into(), enabled: false, row: 1 }],
             clipboard_history: false,
             clipboard_text: true,
@@ -382,7 +386,7 @@ mod tests {
         };
         assert_eq!(
             serde_json::to_string(&hidden).unwrap(),
-            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"eyesOnly":false,"idleEyes":false,"eyeMoods":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"showOnEyeMoods":false,"openDelayMs":400,"browserMedia":false,"browserMediaPort":7000,"agents":true,"agentPort":7001,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
+            r#"{"language":"ru","islandVisibility":"hidden","miniIslandShape":"pill","floatingPanel":true,"eyesOnly":false,"idleEyes":false,"eyeMoods":false,"autoHideDelayMs":1500,"showOnMediaChange":false,"showOnEyeMoods":false,"openDelayMs":400,"browserMedia":false,"browserMediaPort":7000,"agents":true,"agentPort":7001,"agentNotices":false,"widgets":[{"id":"builtin:media","enabled":false,"row":1}],"clipboardHistory":false,"clipboardText":true,"clipboardPictures":false,"clipboardFiles":true,"clipboardLifetimeHours":0,"clipboardLimitEnabled":false,"clipboardLimit":200,"hotkeys":{"toggleIsland":null,"playPause":null,"nextTrack":null,"previousTrack":null},"autoUpdate":false}"#
         );
     }
 

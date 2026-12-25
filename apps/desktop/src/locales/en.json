@@ -356,10 +356,12 @@
     },
     "agents": {
       "title": "AI agents",
-      "intro": "Let the AI agent on this computer, such as Claude Code or Codex, make widgets for you. Tell it what you want to see in the island; it writes the widget, installs it, checks it and fixes it.",
+      "intro": "Let the AI agent on this computer, such as Claude Code or Codex, make widgets for you. Tell it what you want to see in the island; it writes the widget, installs it, checks it and fixes it. It can also tell you in the island when it is done or needs you.",
       "allow": "Let agents connect",
       "allowHint": "Only programs on this computer that have the key can connect. A new widget, or more access for one, always asks you first.",
       "portHint": "Agents connect here. After a change, give the agent the prompt again. From {min} to {max}.",
+      "notices": "Notices from agents",
+      "noticesHint": "The island shows, with a look of the eyes, when an agent is done, needs you or was stopped by an error. It stays quiet while you have the agent's window in front.",
       "nobody": "No agent has connected yet.",
       "unnamed": "an agent",
       "seen": "{name} at {time}",
@@ -370,6 +372,9 @@
       "promptNote": "The prompt contains your key, so do not post it anywhere. The copy stays out of the clipboard history.",
       "copy": "Copy",
       "copied": "Copied",
+      "updateFor": "New for {agent}: {features}",
+      "updateHint": "The agent was connected before Lizun could do this. Paste this short message to it, and it adds what is missing by itself.",
+      "skip": "Not needed",
       "access": "Access",
       "key": "Key",
       "keyHint": "A new key locks out every agent connected so far; connect them again with the new prompt.",
@@ -481,6 +486,17 @@
     "later": "Answer later",
     "close": "Close",
     "waits": "{agent} is waiting for an answer",
-    "prompt": "Connect yourself to Lizun, the dynamic island app on this computer, so that you can make widgets for me.\n\nLizun runs a local MCP server:\n- name: lizun\n- transport: streamable HTTP\n- URL: {url}\n- header: Authorization: Bearer {key}\n\nAdd it to your own configuration for all projects (user scope):\n- Claude Code: run\n  claude mcp add --transport http --scope user lizun {url} --header \"Authorization: Bearer {key}\"\n  If the claude command is not found, add this to \"mcpServers\" at the top level of ~/.claude.json, keeping everything else in the file:\n  \"lizun\": { \"type\": \"http\", \"url\": \"{url}\", \"headers\": { \"Authorization\": \"Bearer {key}\" } }\n- Codex: add this to ~/.codex/config.toml:\n  [mcp_servers.lizun]\n  url = \"{url}\"\n  http_headers = { \"Authorization\" = \"Bearer {key}\" }\n- Any other agent: add an HTTP MCP server with this URL and header the way you usually do.\nIf a server named lizun is already there, replace it. The key is a secret: do not put it into a project, a repository or your answer.\n\nThen check that you have the tools widget_guide, widget_install, widget_logs, widget_screenshot and widget_list. If they are not there yet, ask me to restart you or start a new session, since new servers are usually picked up only then.\n\nOnce connected, tell me in a sentence or two what you can do and ask which widget I would like. Before you write one, read widget_guide."
+    "done": "{agent} is done",
+    "waiting": "{agent} needs you",
+    "stopped": "{agent} stopped with an error",
+    "news": "New for {agent}",
+    "inFolder": "{text} · {folder}",
+    "noticeTitle": "{text}, {time}. Click to go there.",
+    "prompt": "Connect yourself to Lizun, the dynamic island app on this computer, so that you can make widgets for me.\n\nLizun runs a local MCP server:\n- name: lizun\n- transport: streamable HTTP\n- URL: {url}\n- header: Authorization: Bearer {key}\n\nAdd it to your own configuration for all projects (user scope):\n- Claude Code: run\n  claude mcp add --transport http --scope user lizun \"{url}\" --header \"Authorization: Bearer {key}\"\n  If the claude command is not found, add this to \"mcpServers\" at the top level of ~/.claude.json, keeping everything else in the file:\n  \"lizun\": { \"type\": \"http\", \"url\": \"{url}\", \"headers\": { \"Authorization\": \"Bearer {key}\" } }\n- Codex: add this to ~/.codex/config.toml:\n  [mcp_servers.lizun]\n  url = \"{url}\"\n  http_headers = { \"Authorization\" = \"Bearer {key}\" }\n- Any other agent: add an HTTP MCP server with this URL and header the way you usually do.\nIf a server named lizun is already there, replace it. The key is a secret: do not put it into a project, a repository or your answer.\n\n{setup}Then check that you have the tools widget_guide, widget_install, widget_logs, widget_screenshot and widget_list. If they are not there yet, ask me to restart you or start a new session, since new servers are usually picked up only then.\n\nOnce connected, tell me in a sentence or two what you can do and ask which widget I would like. Before you write one, read widget_guide.",
+    "promptNotices": "Also let Lizun know when you finish or need me, so that I see it in the island. Do it with hooks that call this server's tool agent_notice. The handler is the same everywhere:\n  { \"type\": \"mcp_tool\", \"server\": \"lizun\", \"tool\": \"agent_notice\", \"input\": { \"event\": \"${hook_event_name}\", \"folder\": \"${cwd}\", \"session\": \"${session_id}\" }, \"timeout\": 5 }\nAn entry looks like \"Stop\": [{ \"hooks\": [handler] }]. Keep the hooks that are already there; if agent_notice is among them, change nothing.\n- Claude Code: in \"hooks\" of ~/.claude/settings.json, for the events Stop, StopFailure and Notification, the last one with \"matcher\": \"permission_prompt|elicitation_dialog\" next to \"hooks\".\n- Codex: in \"hooks\" of ~/.codex/hooks.json, for the events Stop and PermissionRequest. If ~/.codex/config.toml already has hooks, add them there instead. Then ask me to review and trust them (/hooks in the terminal, Settings > Hooks in the app), since Codex does not run them before that.\n- Any other agent: do the same if your hooks can call an MCP tool, otherwise skip this.\n\n",
+    "update": "Update your connection to Lizun: call the tool agent_setup of the MCP server lizun and do what it says. You may change your own configuration for that. If you do not have this tool, ask me to start a new session, where you will.",
+    "features": {
+      "notices": "notices"
+    }
   }
 }

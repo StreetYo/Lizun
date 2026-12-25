@@ -54,6 +54,10 @@ them: click **More info**, then **Run anyway**.
   Claude Code, Codex or another agent that speaks MCP, and tell it what you want to see. It writes
   the widget, installs it after you agree in the island, reads its errors and looks at a picture
   of it (see [ADR 0014](docs/adr/0014-ai-agents.md)).
+- The eyes tell you when an agent is done, needs you or was stopped by an error, unless you are
+  looking at it anyway; a click in the open island takes you to it (see
+  [ADR 0015](docs/adr/0015-notices-from-agents.md)). When an update brings something agents have to
+  set up on their side, Lizun tells you once and has a short message for the agent.
 - Lizun and the widgets from the library update by themselves while the computer is idle
   (Settings > About turns it off, or looks for a new version right away).
 - Widgets can be dragged into another order or a second row and hidden, right in the island

@@ -3,12 +3,16 @@
   import { eyes } from '../lib/eyes.svelte';
 
   /** The eyes of the mini island (see lib/eyes.svelte.ts for what moves them). They pop in each
-   * time the mini island comes out; animations pause while it is not. */
-  let { active }: { active: boolean } = $props();
+   * time the mini island comes out; animations pause while it is not. `beside` a text they take
+   * less room and look less far to the sides. */
+  let { active, beside = false }: { active: boolean; beside?: boolean } = $props();
 
   /** Calm eyes look aside now and then. */
   let aside = $state(0);
-  const gaze = $derived(eyes.gaze ?? { x: aside, y: 0 });
+  const gaze = $derived.by(() => {
+    const { x, y } = eyes.gaze ?? { x: aside, y: 0 };
+    return { x: beside ? x / 4 : x, y };
+  });
 
   $effect(() => {
     if (!active || eyes.mood !== 'calm' || prefersReducedMotion.current) return;
@@ -51,7 +55,7 @@
   </span>
 {/snippet}
 
-<div class="eyes {eyes.mood}" class:awake={active}>
+<div class="eyes {eyes.mood}" class:awake={active} class:beside>
   <div class="gaze" class:led={eyes.gaze !== null} style:translate="{gaze.x.toFixed(1)}px {gaze.y.toFixed(1)}px">
     <div class="body">{@render eye()}{@render eye()}</div>
   </div>
@@ -69,6 +73,10 @@
     place-items: center;
     width: 87px;
     height: 100%;
+  }
+
+  .eyes.beside {
+    width: 48px;
   }
 
   .gaze {

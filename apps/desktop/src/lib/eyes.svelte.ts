@@ -1,5 +1,6 @@
 import { untrack } from 'svelte';
 import { prefersReducedMotion } from 'svelte/motion';
+import { agents, type AgentNotice } from './agents.svelte';
 import { calendar } from './calendar.svelte';
 import { clipboardHistory } from './clipboard.svelte';
 import { fileTray } from './fileTray.svelte';
@@ -77,6 +78,9 @@ const POKES = { count: 3, ms: SECOND };
 /** How far the eyes can look to the sides, up and down, in pixels. */
 const GAZE = { x: 14, up: 4, down: 6 };
 
+/** How the eyes take what an AI agent says. */
+const AGENT_MOODS: Record<AgentNotice['event'], Reaction> = { done: 'joy', waiting: 'surprise', failed: 'sad', news: 'joy' };
+
 /** A widget with one of these at the start of its activity is timing something... */
 const TIMING = new Set<ActivityIcon | undefined>(['timer', 'hourglass', 'target']);
 /** ...and with one of these it has something to be glad about. */
@@ -93,7 +97,7 @@ class Eyes {
 
   readonly enabled = $derived.by(() => {
     const { eyeMoods, eyesOnly, idleEyes, islandVisibility } = preferences.value;
-    const shown = (eyesOnly || idleEyes) && islandVisibility !== 'hidden';
+    const shown = (eyesOnly || idleEyes || agents.announced !== null) && islandVisibility !== 'hidden';
     return preferences.loaded && eyeMoods && shown && !prefersReducedMotion.current;
   });
 
@@ -196,6 +200,15 @@ class Eyes {
       }
       for (const id of icons.keys()) if (!(id in activities.byWidget)) icons.delete(id);
       if (glad) untrack(() => this.react('joy'));
+    });
+
+    // An agent the user is looking at gets a smile too, if the eyes are out anyway.
+    $effect(() => {
+      const { news } = agents;
+      if (!news) return;
+      untrack(() => {
+        if (!news.seen || this.#place === 'out') this.react(AGENT_MOODS[news.notice.event]);
+      });
     });
 
     const announced = new Set<string>();

@@ -109,6 +109,18 @@ pub fn hide_app(_pid: u32, _exe: &std::path::Path) -> bool {
     false
 }
 
+pub fn program_behind(_from: u16, _to: u16) -> Option<u32> {
+    None
+}
+
+pub fn front_program() -> Option<u32> {
+    None
+}
+
+pub fn bring_to_front(_pid: u32) -> bool {
+    false
+}
+
 pub fn app_shown(_pid: u32) -> bool {
     false
 }

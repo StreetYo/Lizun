@@ -3,6 +3,7 @@ mod capture;
 mod clipboard;
 mod hotkeys;
 mod media;
+mod programs;
 mod secrets;
 mod system;
 mod window;
@@ -17,6 +18,7 @@ pub use clipboard::{
 };
 pub use hotkeys::{HotkeyListener, spawn_hotkey_listener};
 pub use media::{MediaController, spawn_media_watcher};
+pub use programs::{bring_to_front, front_program, program_behind};
 pub use secrets::{protect, unprotect};
 pub use system::{SystemSampler, battery, cpu_times};
 pub use window::{

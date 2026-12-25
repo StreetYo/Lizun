@@ -53,6 +53,8 @@ export interface Preferences {
   agents: boolean;
   /** Port the agents connect to (1024–65535). */
   agentPort: number;
+  /** Show in the island when an agent is done, needs the user or was stopped by an error. */
+  agentNotices: boolean;
   /** Order of the widgets in the island and which of them are shown (see lib/widgets/layout.svelte.ts). */
   widgets: WidgetSlot[];
   /** Keep a history of copied text and pictures for the island's Clipboard tab. */
@@ -89,6 +91,7 @@ const DEFAULTS: Preferences = {
   browserMediaPort: 6869,
   agents: false,
   agentPort: 6870,
+  agentNotices: true,
   widgets: [],
   clipboardHistory: true,
   clipboardText: true,

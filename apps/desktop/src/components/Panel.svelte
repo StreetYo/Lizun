@@ -1,15 +1,19 @@
 <script lang="ts">
+  import BellRinging from 'phosphor-svelte/lib/BellRinging';
   import CaretLeft from 'phosphor-svelte/lib/CaretLeft';
   import CaretRight from 'phosphor-svelte/lib/CaretRight';
+  import CheckCircle from 'phosphor-svelte/lib/CheckCircle';
   import Checks from 'phosphor-svelte/lib/Checks';
   import ClipboardText from 'phosphor-svelte/lib/ClipboardText';
   import GearSix from 'phosphor-svelte/lib/GearSix';
   import PencilSimple from 'phosphor-svelte/lib/PencilSimple';
   import Robot from 'phosphor-svelte/lib/Robot';
+  import Sparkle from 'phosphor-svelte/lib/Sparkle';
   import SquaresFour from 'phosphor-svelte/lib/SquaresFour';
   import Trash from 'phosphor-svelte/lib/Trash';
   import Tray from 'phosphor-svelte/lib/Tray';
-  import { agents } from '../lib/agents.svelte';
+  import Warning from 'phosphor-svelte/lib/Warning';
+  import { agents, noticeText, noticeTitle } from '../lib/agents.svelte';
   import { clipboardHistory } from '../lib/clipboard.svelte';
   import { fileTray } from '../lib/fileTray.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -96,6 +100,8 @@
     clearTimer = setTimeout(() => (clearArmed = false), 3000);
   }
 
+  const NOTICE_ICONS = { done: CheckCircle, waiting: BellRinging, failed: Warning, news: Sparkle };
+
   // Editing ends when the island closes.
   $effect(() => {
     if (!ui.expanded) {
@@ -135,6 +141,19 @@
         {/if}
       </div>
       <div class="tools">
+        {#if agents.notices.length}
+          {@const [notice] = agents.notices}
+          {@const Icon = NOTICE_ICONS[notice.event]}
+          <button
+            class="notice {notice.event}"
+            title={agents.notices.map(noticeTitle).join('\n')}
+            onclick={() => agents.openNotice(notice)}
+          >
+            <Icon size={15} weight="fill" />
+            <span>{noticeText(notice)}{#if notice.detail}<small>{` · ${notice.detail}`}</small>{/if}</span>
+            {#if agents.notices.length > 1}<b>+{agents.notices.length - 1}</b>{/if}
+          </button>
+        {/if}
         {#if agents.question}
           {@const waits = t('agents.waits', { agent: agents.question.agent || t('agents.someAgent') })}
           <button class="question" title={waits} onclick={onquestion}>
@@ -360,6 +379,49 @@
     white-space: nowrap;
   }
 
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    margin: 1px 6px 0 12px;
+    padding: 0 11px 0 7px;
+    border-radius: 12px;
+    background: var(--card);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .notice:hover {
+    background: var(--card-raised);
+  }
+
+  .notice > :global(svg) {
+    flex: none;
+    color: #32d74b;
+  }
+
+  .notice.waiting > :global(svg) {
+    color: #ffb340;
+  }
+
+  .notice.failed > :global(svg) {
+    color: var(--danger);
+  }
+
+  .notice.news > :global(svg) {
+    color: var(--accent);
+  }
+
+  .notice small,
+  .notice b {
+    font-size: inherit;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .notice span,
   .question span {
     max-width: 220px;
     overflow: hidden;

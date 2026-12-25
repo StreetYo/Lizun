@@ -35,6 +35,7 @@
   import UploadSimple from 'phosphor-svelte/lib/UploadSimple';
   import VideoCamera from 'phosphor-svelte/lib/VideoCamera';
   import Warning from 'phosphor-svelte/lib/Warning';
+  import { noticeText } from '../lib/agents.svelte';
   import { fileTray } from '../lib/fileTray.svelte';
   import { CAPSULE_MAX_WIDTH } from '../lib/geometry';
   import { media } from '../lib/media.svelte';
@@ -112,6 +113,12 @@
 <div class="capsule" style:max-width="{CAPSULE_MAX_WIDTH}px" bind:clientWidth={width}>
   {#if shown?.content.kind === 'eyes'}
     <Eyes {active} />
+  {:else if shown?.content.kind === 'notice'}
+    {@const { notice } = shown.content}
+    <Eyes {active} beside />
+    <span class="title notice">
+      {noticeText(notice)}{#if notice.detail}<span class="secondary">{` · ${notice.detail}`}</span>{/if}
+    </span>
   {:else if shown?.content.kind === 'media' && shown.nowPlaying}
     {@const { nowPlaying } = shown}
     {#if shown.artwork}
@@ -179,6 +186,14 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    font-weight: 500;
+  }
+
+  .title.notice {
+    font-weight: 600;
+  }
+
+  .notice .secondary {
     font-weight: 500;
   }
 

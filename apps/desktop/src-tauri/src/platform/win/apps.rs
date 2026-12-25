@@ -368,18 +368,18 @@ pub fn close_app_if_hidden(pid: u32) -> bool {
 /// windows that pass some of these tests (Qt's title bar and screen observers, Chromium's
 /// widgets), so all of them are needed.
 fn main_windows(pid: u32) -> Vec<HWND> {
-    top_level_windows(pid)
-        .into_iter()
-        .filter(|&hwnd| {
-            // SAFETY: plain queries on a window handle.
-            unsafe {
-                let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
-                let helper = ex_style & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) != 0;
-                let unowned = GetWindow(hwnd, GW_OWNER).map_or(true, |owner| owner.is_invalid());
-                is_framed(hwnd) && !helper && unowned && GetWindowTextLengthW(hwnd) > 0
-            }
-        })
-        .collect()
+    top_level_windows(pid).into_iter().filter(|&hwnd| is_framed(hwnd) && stands_alone(hwnd)).collect()
+}
+
+/// A window with a title that belongs to no other window, and not a tool or non-activating one.
+pub(super) fn stands_alone(hwnd: HWND) -> bool {
+    // SAFETY: plain queries on a window handle.
+    unsafe {
+        let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        let helper = ex_style & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) != 0;
+        let unowned = GetWindow(hwnd, GW_OWNER).map_or(true, |owner| owner.is_invalid());
+        !helper && unowned && GetWindowTextLengthW(hwnd) > 0
+    }
 }
 
 /// A window with a title bar and a window menu, as main windows and dialogs have.
@@ -389,7 +389,8 @@ fn is_framed(hwnd: HWND) -> bool {
     style & WS_CAPTION.0 == WS_CAPTION.0 && style & WS_SYSMENU.0 != 0
 }
 
-fn top_level_windows(pid: u32) -> Vec<HWND> {
+/// From the front to the back.
+pub(super) fn top_level_windows(pid: u32) -> Vec<HWND> {
     struct Search {
         pid: u32,
         found: Vec<HWND>,

@@ -11,6 +11,7 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use serde_json::{Value, json};
 
 use super::http::{Request, Response};
+use super::shown_name;
 
 /// Versions whose requests carry their own metadata.
 const MODERN: &[&str] = &["2026-07-28"];
@@ -33,8 +34,8 @@ const MAX_CLIENT_NAME: usize = 40;
 
 /// What the server offers.
 pub trait Server {
-    /// Guidance for the model that uses the tools.
-    fn instructions(&self) -> &str;
+    /// Guidance for the model behind `client`, which reads it at the start of a session.
+    fn instructions(&self, client: &str) -> String;
     /// The tool definitions.
     fn tools(&self) -> Value;
     /// Runs a tool for `client`; `None` when there is no such tool. The answer is a tool result
@@ -167,7 +168,7 @@ fn modern(server: &impl Server, method: &str, params: &Value) -> Result<Value, R
             json!({
                 "supportedVersions": MODERN.iter().chain(LEGACY).collect::<Vec<_>>(),
                 "capabilities": { "tools": {} },
-                "instructions": server.instructions(),
+                "instructions": server.instructions(&client),
                 "ttlMs": LIST_FRESH_MS,
                 "cacheScope": "private",
             })
@@ -195,7 +196,7 @@ fn legacy(server: &impl Server, request: &Request, id: &Value, method: &str, par
                 "protocolVersion": version,
                 "capabilities": { "tools": {} },
                 "serverInfo": server_info(),
-                "instructions": server.instructions(),
+                "instructions": server.instructions(&client),
             })));
             response.headers.push((SESSION_HEADER, URL_SAFE_NO_PAD.encode(client)));
             return Ok(response);
@@ -230,7 +231,7 @@ fn client_name(info: &Value) -> String {
     if let Some((_, name)) = known.iter().find(|(start, _)| given.to_ascii_lowercase().starts_with(start)) {
         return name.to_string();
     }
-    shown_name(info["title"].as_str().unwrap_or(given))
+    shown_name(info["title"].as_str().unwrap_or(given), MAX_CLIENT_NAME)
 }
 
 /// The name in the session id `initialize` gave out.
@@ -239,14 +240,7 @@ fn session_client(request: &Request) -> String {
         .header(&SESSION_HEADER.to_ascii_lowercase())
         .and_then(|session| URL_SAFE_NO_PAD.decode(session).ok())
         .and_then(|bytes| String::from_utf8(bytes).ok());
-    shown_name(&name.unwrap_or_default())
-}
-
-/// A name that is safe to show: short, on one line and without characters that hide or reorder
-/// text. Empty when nothing is left.
-fn shown_name(name: &str) -> String {
-    let clean: String = name.chars().filter(|&c| !crate::widget_settings::is_hidden_control(c)).take(MAX_CLIENT_NAME).collect();
-    clean.trim().to_string()
+    shown_name(&name.unwrap_or_default(), MAX_CLIENT_NAME)
 }
 
 #[cfg(test)]
@@ -262,8 +256,8 @@ mod tests {
     }
 
     impl Server for Echo {
-        fn instructions(&self) -> &str {
-            "Be nice."
+        fn instructions(&self, client: &str) -> String {
+            format!("Be nice, {client}.")
         }
 
         fn tools(&self) -> Value {
@@ -309,7 +303,7 @@ mod tests {
         let result = &body(&response)["result"];
         assert_eq!(result["protocolVersion"], "2025-06-18");
         assert_eq!(result["serverInfo"]["name"], "lizun");
-        assert_eq!(result["instructions"], "Be nice.");
+        assert_eq!(result["instructions"], "Be nice, Claude Code.");
         let (_, session) = &response.headers[0];
 
         let ready = post(&[(SESSION_HEADER, session)], json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));

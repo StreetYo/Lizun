@@ -4,16 +4,20 @@
 //! in the settings, and every request has to carry the key that the settings hand out inside a
 //! prompt for the agent. The agent writes a widget in a folder of its own, installs it from
 //! there after the user agreed in the island (`question`), reads what the widget reports
-//! (`widget_log`) and looks at a picture of it (`picture`). It cannot reach anything else: no
-//! settings, no secrets, no clipboard, and of other people's widgets only their names.
+//! (`widget_log`) and looks at a picture of it (`picture`). It can also say that it is done or
+//! needs the user (`notices`, see ADR 0015), and learns what a newer Lizun would have it set up
+//! (`setup`, see ADR 0016). It cannot reach anything else: no settings, no
+//! secrets, no clipboard, and of other people's widgets only their names.
 
 mod http;
 mod mcp;
+pub mod notices;
 pub mod picture;
 pub mod question;
+mod setup;
 mod tools;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::net::TcpStream;
 use std::path::Path;
@@ -26,9 +30,11 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
-use crate::i18n::tf;
+use crate::i18n::{t, tf};
 use crate::local_server::LocalServer;
+use crate::preferences::Preferences;
 use http::{Request, Response};
+use setup::Book;
 
 const EVENT_STATUS: &str = "agents://status";
 pub const DEFAULT_PORT: u16 = 6870;
@@ -46,8 +52,11 @@ const SEEN_EVERY_MS: u64 = 10_000;
 pub struct Seen {
     /// Empty for an agent that does not say its name.
     name: String,
-    /// When it last did something, in milliseconds since the Unix epoch.
-    at: u64,
+    /// When it last did something, in milliseconds since the Unix epoch; `null` when it has not
+    /// since Lizun started.
+    at: Option<u64>,
+    /// What it has not set up yet, by the ids of `setup::Feature`.
+    missing: Vec<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -58,7 +67,7 @@ pub struct Status {
     listening: bool,
     /// Why the server is not listening, such as the port being used by another app.
     error: Option<String>,
-    /// The agents that connected since Lizun started, the latest first.
+    /// The agents Lizun knows, the latest first.
     agents: Vec<Seen>,
 }
 
@@ -67,16 +76,19 @@ pub struct Agents {
     server: LocalServer,
     key: Mutex<String>,
     seen: Mutex<BTreeMap<String, u64>>,
+    book: Book,
 }
 
 pub fn start(app: &AppHandle, enabled: bool, port: u16) {
     app.manage(question::Desk::default());
     app.manage(picture::Studio::default());
+    app.manage(notices::Board::default());
     let agents = Arc::new(Agents {
         app: app.clone(),
         server: LocalServer::new("agents", MAX_CONNECTIONS, enabled, port),
         key: Mutex::new(load_key(app)),
         seen: Mutex::new(BTreeMap::new()),
+        book: Book::open(app.path().app_config_dir().ok().as_deref()),
     });
     app.manage(agents.clone());
     let listen = move || {
@@ -89,14 +101,16 @@ pub fn start(app: &AppHandle, enabled: bool, port: u16) {
 }
 
 /// Applies changed preferences; a new port takes effect immediately.
-pub fn configure(app: &AppHandle, enabled: bool, port: u16) {
+pub fn configure(app: &AppHandle, preferences: &Preferences) {
     let Some(agents) = app.try_state::<Arc<Agents>>() else { return };
-    if agents.server.configure(enabled, port) {
-        if !enabled {
-            question::withdraw(app);
-        }
-        agents.publish_status();
+    if !preferences.agents || !preferences.agent_notices {
+        notices::clear(app);
     }
+    if agents.server.configure(preferences.agents, preferences.agent_port) && !preferences.agents {
+        question::withdraw(app);
+    }
+    // What agents have to set up depends on the preferences too.
+    agents.publish_status();
 }
 
 #[tauri::command]
@@ -107,10 +121,27 @@ pub fn agents_status(agents: State<'_, Arc<Agents>>) -> Status {
 /// Puts the prompt that connects an agent on the clipboard. It holds the key, so it stays out
 /// of clipboard histories and does not go to the settings page.
 #[tauri::command]
-pub fn agents_copy_prompt(window: WebviewWindow, agents: State<'_, Arc<Agents>>) -> Result<(), String> {
-    let url = format!("http://127.0.0.1:{}{ENDPOINT}", agents.server.state().port);
+pub fn agents_copy_prompt(app: AppHandle, window: WebviewWindow, agents: State<'_, Arc<Agents>>) -> Result<(), String> {
+    let features = setup::wanted(&crate::preferences::current(&app));
+    // The address tells Lizun later what the agent has set up with this prompt.
+    let url = format!("http://127.0.0.1:{}{ENDPOINT}{}", agents.server.state().port, setup::query(&features));
     let key = agents.key.lock().unwrap().clone();
-    crate::platform::write_clipboard_private(&window, &tf("agents.prompt", &[("url", &url), ("key", &key)]))
+    let steps: String = features.iter().map(|feature| feature.steps()).collect();
+    let prompt = tf("agents.prompt", &[("url", &url), ("key", &key), ("setup", &steps)]);
+    crate::platform::write_clipboard_private(&window, &prompt)
+}
+
+/// Puts the short prompt on the clipboard that has a connected agent set up what is new.
+#[tauri::command]
+pub fn agents_copy_update(window: WebviewWindow) -> Result<(), String> {
+    crate::platform::write_clipboard_text(&window, &t("agents.update"))
+}
+
+/// The user does not want an agent to set up what it is missing.
+#[tauri::command]
+pub fn agents_skip_update(app: AppHandle, agents: State<'_, Arc<Agents>>, agent: String) {
+    let missing = agents.book.missing(&agent, &crate::preferences::current(&app));
+    agents.settle(&agent, &missing.iter().map(|feature| feature.id).collect::<Vec<_>>());
 }
 
 /// Replaces the key, which locks out every agent connected so far.
@@ -121,6 +152,7 @@ pub fn agents_new_key(app: AppHandle, agents: State<'_, Arc<Agents>>) -> Result<
     save_key(&path, &key)?;
     *agents.key.lock().unwrap() = key;
     agents.seen.lock().unwrap().clear();
+    agents.book.clear();
     question::withdraw(&app);
     agents.publish_status();
     Ok(())
@@ -128,13 +160,15 @@ pub fn agents_new_key(app: AppHandle, agents: State<'_, Arc<Agents>>) -> Result<
 
 impl Agents {
     fn serve(&self, mut stream: TcpStream) {
+        let from = stream.peer_addr().map_or(0, |address| address.port());
         let response = match http::read(&mut stream) {
             None => return,
             Some(Err(refusal)) => refusal,
             Some(Ok(request)) => {
-                let admitted = admit(&request, self.server.state().port, &self.key.lock().unwrap());
+                let to = self.server.state().port;
+                let admitted = admit(&request, to, &self.key.lock().unwrap());
                 match admitted {
-                    Ok(()) => mcp::answer(self, &request),
+                    Ok(()) => mcp::answer(&Connection { agents: self, from, to, has: &request.query }, &request),
                     Err(refusal) => refusal,
                 }
             }
@@ -144,10 +178,18 @@ impl Agents {
 
     fn status(&self) -> Status {
         let state = self.server.state();
-        let mut agents: Vec<Seen> =
-            self.seen.lock().unwrap().iter().map(|(name, &at)| Seen { name: name.clone(), at }).collect();
+        let preferences = crate::preferences::current(&self.app);
+        let seen = self.seen.lock().unwrap().clone();
+        let names: BTreeSet<String> = self.book.agents().into_iter().chain(seen.keys().cloned()).collect();
+        let mut agents: Vec<Seen> = names
+            .into_iter()
+            .map(|name| Seen {
+                at: seen.get(&name).copied(),
+                missing: self.book.missing(&name, &preferences).iter().map(|feature| feature.id).collect(),
+                name,
+            })
+            .collect();
         agents.sort_by_key(|agent| std::cmp::Reverse(agent.at));
-        agents.truncate(MAX_SEEN);
         Status { enabled: state.enabled, port: state.port, listening: state.listening, error: state.error, agents }
     }
 
@@ -158,9 +200,24 @@ impl Agents {
     }
 }
 
-impl mcp::Server for Agents {
-    fn instructions(&self) -> &str {
-        tools::INSTRUCTIONS
+/// An agent's request, with the ports it came from and to, which tell what program it is.
+struct Connection<'a> {
+    agents: &'a Agents,
+    from: u16,
+    to: u16,
+    /// The query of the address, where the agent's configuration says what it has.
+    has: &'a str,
+}
+
+impl mcp::Server for Connection<'_> {
+    fn instructions(&self, client: &str) -> String {
+        let app = &self.agents.app;
+        let missing = self.agents.book.missing(client, &crate::preferences::current(app));
+        // A session starts, so the agent can be asked to do something about it now.
+        if self.agents.book.tell_once(client, &missing) {
+            notices::tell_news(app, client, setup::names(&missing));
+        }
+        tools::instructions(&missing)
     }
 
     fn tools(&self) -> serde_json::Value {
@@ -168,7 +225,28 @@ impl mcp::Server for Agents {
     }
 
     fn call(&self, client: &str, tool: &str, arguments: &serde_json::Value) -> Option<serde_json::Value> {
-        tools::call(&self.app, client, tool, arguments)
+        let program = || crate::platform::program_behind(self.from, self.to);
+        tools::call(self.agents, client, program, tool, arguments)
+    }
+
+    fn seen(&self, client: &str) {
+        let is_news = self.agents.book.meet(client, &setup::from_query(self.has));
+        self.agents.seen(client);
+        if is_news {
+            self.agents.publish_status();
+        }
+    }
+}
+
+impl Agents {
+    /// The agent has set these features up, or the user does not want them.
+    fn settle(&self, agent: &str, ids: &[&str]) {
+        if self.book.settle(agent, ids) {
+            if self.book.missing(agent, &crate::preferences::current(&self.app)).is_empty() {
+                notices::withdraw_news(&self.app, agent);
+            }
+            self.publish_status();
+        }
     }
 
     fn seen(&self, client: &str) {
@@ -186,6 +264,13 @@ impl mcp::Server for Agents {
         }
         self.publish_status();
     }
+}
+
+/// A name that is safe to show: short, on one line and without characters that hide or reorder
+/// text. Empty when nothing is left.
+fn shown_name(name: &str, max_chars: usize) -> String {
+    let clean: String = name.chars().filter(|&c| !crate::widget_settings::is_hidden_control(c)).take(max_chars).collect();
+    clean.trim().to_string()
 }
 
 /// Lets in only programs on this computer that know the key. A web page can send requests to
@@ -285,8 +370,28 @@ mod tests {
             let prompt = texts["agents"]["prompt"].as_str().unwrap();
             // Once for any agent, then for Claude Code (a command and a file) and for Codex.
             assert_eq!((prompt.matches("{url}").count(), prompt.matches("{key}").count()), (4, 4));
-            assert!(prompt.contains("claude mcp add --transport http --scope user lizun {url}"));
+            assert!(prompt.contains("claude mcp add --transport http --scope user lizun \"{url}\""));
             assert!(prompt.contains("[mcp_servers.lizun]"));
+            assert!(prompt.contains("\n\n{setup}"));
+        }
+    }
+
+    #[test]
+    fn the_prompt_has_a_hook_agents_can_copy() {
+        for locale in [include_str!("../../../src/locales/en.json"), include_str!("../../../src/locales/ru.json")] {
+            let texts: serde_json::Value = serde_json::from_str(locale).unwrap();
+            let prompt = texts["agents"]["promptNotices"].as_str().unwrap();
+            let line = prompt.lines().find(|line| line.trim_start().starts_with("{ \"type\"")).unwrap();
+            let hook: serde_json::Value = serde_json::from_str(line).unwrap();
+            assert_eq!((&hook["type"], &hook["server"], &hook["tool"]), (&"mcp_tool".into(), &"lizun".into(), &"agent_notice".into()));
+            // The agents fill these in from the event.
+            assert_eq!(hook["input"]["event"], "${hook_event_name}");
+            assert_eq!(hook["input"]["folder"], "${cwd}");
+            assert_eq!(hook["input"]["session"], "${session_id}");
+            for event in ["Stop", "StopFailure", "Notification", "PermissionRequest"] {
+                assert!(prompt.contains(event) && notices::Event::named(event).is_some(), "{event}");
+            }
+            assert!(prompt.ends_with("\n\n"));
         }
     }
 

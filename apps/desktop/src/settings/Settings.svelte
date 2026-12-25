@@ -258,6 +258,7 @@
     key:
       | 'browserMedia'
       | 'agents'
+      | 'agentNotices'
       | 'showOnMediaChange'
       | 'floatingPanel'
       | 'eyesOnly'
@@ -298,30 +299,41 @@
     if (!status) return { tone: '', text: t('settings.media.starting') };
     if (status.error) return { tone: 'bad', text: t('settings.media.retrying', { error: status.error }) };
     if (!status.listening) return { tone: '', text: t('settings.media.starting') };
-    if (!status.agents.length) return { tone: '', text: t('settings.agents.nobody') };
-    const names = status.agents.map(({ name, at }) =>
-      t('settings.agents.seen', {
-        name: name || t('settings.agents.unnamed'),
-        time: new Date(at).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }),
-      }),
+    const names = status.agents.flatMap(({ name, at }) =>
+      at === null
+        ? []
+        : t('settings.agents.seen', {
+            name: name || t('settings.agents.unnamed'),
+            time: new Date(at).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }),
+          }),
     );
+    if (!names.length) return { tone: '', text: t('settings.agents.nobody') };
     return { tone: 'ok', text: t('settings.agents.connected', { agents: names.join(', ') }) };
   });
 
-  /** The prompt holds the key to Lizun, so the core copies it and the window shows it without. */
+  /** The prompt holds the key to Lizun, so the core copies it (`agents_copy_prompt`, which knows
+   * the features of agents/setup.rs) and the window shows it without. */
   const agentPrompt = $derived(
-    t('agents.prompt', { url: `http://127.0.0.1:${preferences.value.agentPort}/mcp`, key: '••••••••' }),
+    t('agents.prompt', {
+      url: `http://127.0.0.1:${preferences.value.agentPort}/mcp${preferences.value.agentNotices ? '?has=notices' : ''}`,
+      key: '••••••••',
+      setup: preferences.value.agentNotices ? t('agents.promptNotices') : '',
+    }),
   );
-  let promptCopied = $state(false);
+  /** Agents connected by an earlier version, with what they have not set up yet. */
+  const outdated = $derived((agents.status?.agents ?? []).filter(({ missing }) => missing.length));
+
+  /** What was just copied: the prompt, or the message for the agent of this name. */
+  let copied = $state<{ update: string } | 'prompt' | null>(null);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
-  async function copyAgentPrompt(): Promise<void> {
+  async function copyForAgent(what: { update: string } | 'prompt'): Promise<void> {
     error = null;
     try {
-      await invoke('agents_copy_prompt');
-      promptCopied = true;
+      await invoke(what === 'prompt' ? 'agents_copy_prompt' : 'agents_copy_update');
+      copied = what;
       clearTimeout(copiedTimer);
-      copiedTimer = setTimeout(() => (promptCopied = false), 2500);
+      copiedTimer = setTimeout(() => (copied = null), 2500);
     } catch (err) {
       error = t('settings.errors.copy', { error: String(err) });
     }
@@ -1467,20 +1479,56 @@
                 <div class="hint status {agentState.tone}">{agentState.text}</div>
               </div>
             </div>
+            <div class="row">
+              <div class="text">
+                <div class="label">{t('settings.agents.notices')}</div>
+                <div class="hint">{t('settings.agents.noticesHint')}</div>
+              </div>
+              <button
+                class="switch"
+                class:on={preferences.value.agentNotices}
+                role="switch"
+                aria-checked={preferences.value.agentNotices}
+                aria-label={t('settings.agents.notices')}
+                onclick={() => toggle('agentNotices')}
+              ><span></span></button>
+            </div>
           </div>
         {/if}
       </div>
 
       {#if preferences.value.agents}
         <h2>{t('settings.agents.connect')}</h2>
+        {#if outdated.length}
+          <div class="card outdated">
+            {#each outdated as { name, missing } (name)}
+              <div class="row">
+                <div class="text">
+                  <div class="label">
+                    {t('settings.agents.updateFor', { agent: name, features: missing.map((id) => t(`agents.features.${id}`)).join(', ') })}
+                  </div>
+                  <div class="hint">{t('settings.agents.updateHint')}</div>
+                </div>
+                <div class="buttons">
+                  <button class="primary" onclick={() => copyForAgent({ update: name })}>
+                    {typeof copied === 'object' && copied?.update === name ? t('settings.agents.copied') : t('settings.agents.copy')}
+                  </button>
+                  <button class="secondary" onclick={() => invoke('agents_skip_update', { agent: name })}>
+                    {t('settings.agents.skip')}
+                  </button>
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
         <div class="card">
           <div class="row">
             <div class="text">
               <div class="label">{t('settings.agents.prompt')}</div>
               <div class="hint">{t('settings.agents.promptHint')}</div>
             </div>
-            <button class="primary" onclick={copyAgentPrompt}>
-              {promptCopied ? t('settings.agents.copied') : t('settings.agents.copy')}
+            <button class="primary" onclick={() => copyForAgent('prompt')}>
+              {copied === 'prompt' ? t('settings.agents.copied') : t('settings.agents.copy')}
             </button>
           </div>
           <pre class="prompt">{agentPrompt}</pre>
@@ -2153,6 +2201,21 @@
 
   .intro + .card {
     margin-top: 16px;
+  }
+
+  .outdated {
+    margin-bottom: 12px;
+  }
+
+  .outdated .buttons {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .outdated .buttons button {
+    justify-content: center;
   }
 
   .field input.port {

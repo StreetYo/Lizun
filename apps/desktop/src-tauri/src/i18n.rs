@@ -144,8 +144,11 @@ mod tests {
         key.rsplit_once('_').filter(|(_, form)| PLURAL_FORMS.contains(form)).map_or(key, |(base, _)| base)
     }
 
+    /// Braces around anything but a name belong to the text, such as JSON for an AI agent.
     fn placeholders(text: &str) -> BTreeSet<String> {
-        text.split('{').skip(1).filter_map(|part| part.split_once('}')).map(|(name, _)| name.to_string()).collect()
+        let is_name = |name: &str| !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        let names = text.split('{').skip(1).filter_map(|part| part.split_once('}')).map(|(name, _)| name);
+        names.filter(|name| is_name(name)).map(str::to_string).collect()
     }
 
     #[test]

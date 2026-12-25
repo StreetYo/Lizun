@@ -15,6 +15,7 @@
     EXPANDED_RADIUS,
     HOT_ZONE_HEIGHT,
     HOVER_MARGIN,
+    NOTICE_MS,
     PILL_TOP_GAP,
     PILL_WIDTH,
     QUESTION_CLOSE_DELAY_MS,
@@ -83,16 +84,24 @@
     if (!preferences.loaded || !miniIsland.content) return true;
     const visibility = preferences.value.islandVisibility;
     if (visibility === 'autoHide') {
-      return !peeking && !agents.question && !(eyes.eager && preferences.value.showOnEyeMoods);
+      return !peeking && !agents.question && !agents.announced && !(eyes.eager && preferences.value.showOnEyeMoods);
     }
     return visibility === 'hidden';
   });
 
   eyes.attach(() => {
-    if (miniIsland.content?.kind !== 'eyes') return 'nowhere';
+    if (miniIsland.content?.kind !== 'eyes' && miniIsland.content?.kind !== 'notice') return 'nowhere';
     if (mode !== 'collapsed') return 'open';
     return concealed ? 'edge' : 'out';
   }, peek);
+
+  // What an agent said stays for a while, and for a user who is away until they are back.
+  $effect(() => {
+    const notice = agents.announced;
+    if (!notice || eyes.senses.away) return;
+    const timer = setTimeout(() => (agents.announced = null), NOTICE_MS[notice.event]);
+    return () => clearTimeout(timer);
+  });
 
   // What brings the mini island out: files added to the tray, a widget's activity coming up
   // and, unless turned off in the settings, a new track, play or pause. A widget updating its
@@ -331,6 +340,7 @@
       showQuestion();
       return;
     }
+    if (next === 'collapsed' && mode === 'expanded') agents.noticesSeen();
     if (next === 'collapsed' && mode !== 'collapsed') {
       tab = 'widgets';
       void keyboard.set(false);
@@ -583,7 +593,7 @@
   <div class="island" class:staged style:--stage-top="{STAGE_TOP}px" bind:this={island}>
     <div class="layer live" class:visible={mode === 'collapsed' && !concealed} bind:this={live.element}>
       <LiveActivity active={mode === 'collapsed' && !concealed} bind:width={capsuleWidth} />
-      {#if agents.question}<span class="waiting"></span>{/if}
+      {#if agents.question || (agents.notices.length && !agents.announced)}<span class="waiting"></span>{/if}
     </div>
     <div
       class="layer centered panel"
@@ -661,7 +671,7 @@
     height: 32px;
   }
 
-  /* An agent waits for an answer. */
+  /* An agent waits for an answer or has said something the user has not seen. */
   .waiting {
     position: absolute;
     top: 13px;

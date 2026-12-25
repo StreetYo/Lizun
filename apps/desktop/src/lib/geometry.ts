@@ -31,6 +31,9 @@ export const SHORTCUT_CLOSE_DELAY_MS = 5000;
 /** A question from an AI agent opens the island for this long if the pointer never comes to it. */
 export const QUESTION_CLOSE_DELAY_MS = 12_000;
 
+/** The mini island shows what an AI agent said for this long, and longer when it needs the user. */
+export const NOTICE_MS = { done: 7000, waiting: 15_000, failed: 10_000, news: 10_000 };
+
 /** For a picture of a widget the panel is drawn this far down while the island is closed: below
  * the mini island and everything else the input region lets through to the screen. */
 export const STAGE_TOP = 64;
