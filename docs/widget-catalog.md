@@ -24,6 +24,7 @@ updates a widget that is already installed; its settings and data are kept.
 | Notepad | A note you can write and edit right in the island | `storage` | [lizun-notepad](https://github.com/StreetYo/lizun-notepad) |
 | Pomodoro | Focus and break timer with the countdown in the closed island; can pause music on breaks | `storage`, `activity`, `media:read`, `media:control` | [lizun-pomodoro](https://github.com/StreetYo/lizun-pomodoro) |
 | System monitor | Processor, graphics, memory, disk, network and battery load; temperatures from LibreHardwareMonitor | `system`, `activity`, network `http://localhost:8085` | [lizun-system-monitor](https://github.com/StreetYo/lizun-system-monitor) |
+| Translator | Translate text between languages with Google Translate, DeepL (your key) or MyMemory; detects the language, copies the result | `storage`, `clipboard:write`, network `translate.googleapis.com`, `api-free.deepl.com`, `api.deepl.com`, `api.mymemory.translated.net` | [lizun-translator](https://github.com/StreetYo/lizun-translator) |
 | Weather | Current weather and the next hours from Open-Meteo, for a city you pick | `storage`, `activity`, network `api.open-meteo.com`, `geocoding-api.open-meteo.com` | [lizun-weather](https://github.com/StreetYo/lizun-weather) |
 
 Permissions: `storage` keeps the widget's data on this computer, `media:read` and
