@@ -1885,16 +1885,25 @@
     color: var(--text-tertiary);
   }
 
+  /* In a narrow window, or with long words, the buttons go below the title. */
   .head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 12px;
+    gap: 0 12px;
   }
 
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
+  }
+
+  .primary,
+  .secondary,
+  .danger {
+    white-space: nowrap;
   }
 
   .count {

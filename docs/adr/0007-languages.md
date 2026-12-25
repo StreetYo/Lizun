@@ -1,6 +1,6 @@
 # ADR 0007: Interface languages
 
-Status: accepted (2026-10-10).
+Status: accepted (2026-10-10). Eleven languages added on 2026-12-25, see [below](#languages-so-far).
 
 ## Context
 
@@ -52,6 +52,19 @@ language or to translate their name and settings.
   translation lacks a text English has, has a text English does not have, or uses a
   placeholder the English text does not.
 
+## Languages so far
+
+English and Russian came first. German, Spanish, French, Italian, Japanese, Korean, Polish, Portuguese
+(Brazil), Turkish, Ukrainian and Chinese (Simplified) were added on 2026-12-25, translated with AI and
+not yet read by native speakers. Corrections are welcome as changes to the file in `locales`.
+
+- `pt` and `zh` are codes without a region, so they also serve Portugal and Taiwan until those get
+  files of their own.
+- Inter has no Chinese, Japanese or Korean characters, so `app.css` and the SDK's `lizun.css` name the
+  Windows fonts for each of the three. Without that, Japanese could show with Chinese shapes.
+- The bundled To-do widget has the same languages. Widgets from the library bring their own.
+- Languages written from right to left, such as Arabic and Hebrew, need work on the layout first.
+
 ## Alternatives considered
 
 | Option | Why not |
@@ -60,6 +73,7 @@ language or to translate their name and settings.
 | Fluent (`.ftl`) | Handles grammar better than `_one`/`_few` keys, but needs a runtime in both TypeScript and Rust, and fewer translators know it than plain JSON. |
 | Separate files for the core | The core's texts are a small part, and two sets of files per language would drift apart. |
 | Translating the core's errors in the web UI by error code | Every error path in Rust would turn into a code plus arguments; translating the message where it is made keeps the code as it was. |
+| An AI agent on the user's computer translates Lizun ([ADR 0014](0014-ai-agents.md)) | Only people with such an agent would get their language, each would translate the same texts again, and after every update some would be missing. Questions about permissions would also show words the agent chose. |
 | Following only the language of the WebView | The core needs the language before any WebView runs, and both must agree. |
 
 ## Consequences

@@ -4,6 +4,7 @@
   import type { Snippet } from 'svelte';
   import {
     capitalized,
+    columnWeekday,
     dayAt,
     dayTitle,
     emptyText,
@@ -86,7 +87,7 @@
     </header>
     <div class="grid">
       {#each weeks[1] as day (day.start)}
-        <span class="weekday">{zone.format(day.start, { weekday: 'short' }, i18n.language).slice(0, 2)}</span>
+        <span class="weekday">{columnWeekday(day.start, zone)}</span>
       {/each}
       {#each weeks.flat() as day (day.start)}
         <button

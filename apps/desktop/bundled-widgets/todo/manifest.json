@@ -34,6 +34,126 @@
     }
   ],
   "locales": {
+    "de": {
+      "name": "Aufgaben",
+      "description": "Eine kurze Aufgabenliste, immer griffbereit",
+      "settings": {
+        "completed": {
+          "label": "Erledigte Aufgaben",
+          "options": { "inPlace": "An ihrem Platz lassen", "bottom": "Ans Ende verschieben", "hidden": "Ausblenden" }
+        },
+        "newOnTop": { "label": "Neue Aufgaben oben einfügen" },
+        "showInIsland": {
+          "label": "Nächste Aufgabe auf der geschlossenen Insel zeigen",
+          "description": "Die erste offene Aufgabe und wie viele noch übrig sind."
+        }
+      }
+    },
+    "es": {
+      "name": "Tareas",
+      "description": "Una lista corta de tareas siempre a mano",
+      "settings": {
+        "completed": {
+          "label": "Tareas completadas",
+          "options": { "inPlace": "Dejar en su lugar", "bottom": "Mover al final", "hidden": "Ocultar" }
+        },
+        "newOnTop": { "label": "Agregar las tareas nuevas al principio" },
+        "showInIsland": {
+          "label": "Mostrar la próxima tarea en la isla cerrada",
+          "description": "La primera tarea pendiente y cuántas más quedan."
+        }
+      }
+    },
+    "fr": {
+      "name": "Tâches",
+      "description": "Une petite liste de tâches à portée de main",
+      "settings": {
+        "completed": {
+          "label": "Tâches terminées",
+          "options": { "inPlace": "Laisser en place", "bottom": "Déplacer en bas", "hidden": "Masquer" }
+        },
+        "newOnTop": { "label": "Ajouter les nouvelles tâches en haut" },
+        "showInIsland": {
+          "label": "Afficher la prochaine tâche sur l’île fermée",
+          "description": "La première tâche à faire et le nombre de celles qui restent."
+        }
+      }
+    },
+    "it": {
+      "name": "Attività",
+      "description": "Un breve elenco di attività a portata di mano",
+      "settings": {
+        "completed": {
+          "label": "Attività completate",
+          "options": { "inPlace": "Lascia al loro posto", "bottom": "Sposta in fondo", "hidden": "Nascondi" }
+        },
+        "newOnTop": { "label": "Aggiungi le nuove attività in cima" },
+        "showInIsland": {
+          "label": "Mostra la prossima attività sull’isola chiusa",
+          "description": "La prima attività da fare e quante altre ne restano."
+        }
+      }
+    },
+    "ja": {
+      "name": "ToDo",
+      "description": "手元に置いておける短いタスクリスト",
+      "settings": {
+        "completed": {
+          "label": "完了したタスク",
+          "options": { "inPlace": "そのまま残す", "bottom": "一番下に移動", "hidden": "隠す" }
+        },
+        "newOnTop": { "label": "新しいタスクを一番上に追加" },
+        "showInIsland": {
+          "label": "閉じたアイランドに次のタスクを表示",
+          "description": "最初の未完了のタスクと、残りの件数を表示します。"
+        }
+      }
+    },
+    "ko": {
+      "name": "할 일",
+      "description": "가까이에 두고 보는 짧은 할 일 목록",
+      "settings": {
+        "completed": {
+          "label": "완료한 할 일",
+          "options": { "inPlace": "그 자리에 두기", "bottom": "맨 아래로 옮기기", "hidden": "숨기기" }
+        },
+        "newOnTop": { "label": "새 할 일을 맨 위에 추가" },
+        "showInIsland": {
+          "label": "닫힌 아일랜드에 다음 할 일 표시",
+          "description": "아직 끝내지 않은 첫 번째 할 일과 남은 개수를 보여 줘요."
+        }
+      }
+    },
+    "pl": {
+      "name": "Do zrobienia",
+      "description": "Krótka lista zadań pod ręką",
+      "settings": {
+        "completed": {
+          "label": "Ukończone zadania",
+          "options": { "inPlace": "Zostawiaj na miejscu", "bottom": "Przenoś na dół", "hidden": "Ukrywaj" }
+        },
+        "newOnTop": { "label": "Dodawaj nowe zadania na górze" },
+        "showInIsland": {
+          "label": "Pokazuj następne zadanie na zamkniętej wyspie",
+          "description": "Pierwsze nieukończone zadanie i liczba pozostałych."
+        }
+      }
+    },
+    "pt": {
+      "name": "Tarefas",
+      "description": "Uma lista curta de tarefas sempre à mão",
+      "settings": {
+        "completed": {
+          "label": "Tarefas concluídas",
+          "options": { "inPlace": "Manter no lugar", "bottom": "Mover para o final", "hidden": "Ocultar" }
+        },
+        "newOnTop": { "label": "Adicionar novas tarefas no início" },
+        "showInIsland": {
+          "label": "Mostrar a próxima tarefa na ilha fechada",
+          "description": "A primeira tarefa pendente e quantas ainda faltam."
+        }
+      }
+    },
     "ru": {
       "name": "Задачи",
       "description": "Короткий список текущих дел",
@@ -46,6 +166,51 @@
         "showInIsland": {
           "label": "Показывать следующую задачу в закрытом острове",
           "description": "Первая невыполненная задача и сколько ещё осталось."
+        }
+      }
+    },
+    "tr": {
+      "name": "Yapılacaklar",
+      "description": "El altında kısa bir görev listesi",
+      "settings": {
+        "completed": {
+          "label": "Tamamlanan görevler",
+          "options": { "inPlace": "Yerinde bırak", "bottom": "En alta taşı", "hidden": "Gizle" }
+        },
+        "newOnTop": { "label": "Yeni görevleri en üste ekle" },
+        "showInIsland": {
+          "label": "Sıradaki görevi kapalı adada göster",
+          "description": "İlk açık görev ve geriye kaç görev kaldığı."
+        }
+      }
+    },
+    "uk": {
+      "name": "Справи",
+      "description": "Короткий список справ під рукою",
+      "settings": {
+        "completed": {
+          "label": "Виконані справи",
+          "options": { "inPlace": "Залишати на місці", "bottom": "Переміщати вниз", "hidden": "Приховувати" }
+        },
+        "newOnTop": { "label": "Додавати нові справи на початок" },
+        "showInIsland": {
+          "label": "Показувати наступну справу на закритому острові",
+          "description": "Перша невиконана справа й скільки їх іще лишилося."
+        }
+      }
+    },
+    "zh": {
+      "name": "待办",
+      "description": "放在手边的简短任务清单",
+      "settings": {
+        "completed": {
+          "label": "已完成的任务",
+          "options": { "inPlace": "保持原位", "bottom": "移到底部", "hidden": "隐藏" }
+        },
+        "newOnTop": { "label": "将新任务添加到顶部" },
+        "showInIsland": {
+          "label": "在收起的灵动岛中显示下一个任务",
+          "description": "显示第一个未完成的任务，以及还剩多少个。"
         }
       }
     }

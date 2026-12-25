@@ -42,6 +42,19 @@
   color-scheme: dark;
 }
 
+/* Inter has no Chinese, Japanese or Korean characters; `ready()` sets the page's language. */
+:root:lang(zh) {
+  --lz-font: 'Inter Variable', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+:root:lang(ja) {
+  --lz-font: 'Inter Variable', 'Yu Gothic UI', 'Meiryo UI', Meiryo, system-ui, sans-serif;
+}
+
+:root:lang(ko) {
+  --lz-font: 'Inter Variable', 'Malgun Gothic', system-ui, sans-serif;
+}
+
 html,
 body {
   margin: 0;

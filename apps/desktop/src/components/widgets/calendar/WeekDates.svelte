@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { dayAt, firstWeekday, type CalendarContext } from '../../../lib/calendarEvents';
-  import { i18n } from '../../../lib/i18n.svelte';
+  import { columnWeekday, dayAt, firstWeekday, type CalendarContext } from '../../../lib/calendarEvents';
   import BigDate from './BigDate.svelte';
 
   /** The week while events are turned off: today's date over the days of this calendar week. */
@@ -18,7 +17,7 @@
         start,
         offset: i - lead,
         number: zone.fields(start).day,
-        weekday: zone.format(start, { weekday: 'short' }, i18n.language).slice(0, 2),
+        weekday: columnWeekday(start, zone),
       };
     });
   });

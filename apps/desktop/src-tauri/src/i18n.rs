@@ -14,7 +14,18 @@ use tauri::AppHandle;
 /// texts. A new language needs its file in `src/locales` and a line here.
 const SOURCES: &[(&str, &str)] = &[
     ("en", include_str!("../../src/locales/en.json")),
+    ("de", include_str!("../../src/locales/de.json")),
+    ("es", include_str!("../../src/locales/es.json")),
+    ("fr", include_str!("../../src/locales/fr.json")),
+    ("it", include_str!("../../src/locales/it.json")),
+    ("ja", include_str!("../../src/locales/ja.json")),
+    ("ko", include_str!("../../src/locales/ko.json")),
+    ("pl", include_str!("../../src/locales/pl.json")),
+    ("pt", include_str!("../../src/locales/pt.json")),
     ("ru", include_str!("../../src/locales/ru.json")),
+    ("tr", include_str!("../../src/locales/tr.json")),
+    ("uk", include_str!("../../src/locales/uk.json")),
+    ("zh", include_str!("../../src/locales/zh.json")),
 ];
 
 /// The `language` preference that follows the Windows display language.
@@ -125,6 +136,12 @@ fn fill(template: &str, args: &[(&str, &dyn Display)]) -> String {
     filled
 }
 
+/// The code and the texts of every translation, for tests of what a text must keep in all of them.
+#[cfg(test)]
+pub fn translations() -> impl Iterator<Item = (&'static str, Value)> {
+    SOURCES.iter().map(|(code, json)| (*code, serde_json::from_str(json).unwrap()))
+}
+
 /// The language the system would pick; the web UI resolves the `system` preference with it.
 #[tauri::command]
 pub fn i18n_system_language() -> &'static str {
@@ -200,7 +217,8 @@ mod tests {
         assert_eq!(matching("ru-RU"), Some("ru"));
         assert_eq!(matching("en-GB"), Some("en"));
         assert_eq!(matching("EN"), Some("en"));
-        assert_eq!(matching("de-DE"), None);
+        assert_eq!((matching("de-AT"), matching("pt-BR"), matching("zh-Hans-CN")), (Some("de"), Some("pt"), Some("zh")));
+        assert_eq!(matching("fi-FI"), None);
         assert_eq!(resolve("ru"), "ru");
     }
 }

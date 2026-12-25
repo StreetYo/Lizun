@@ -71,7 +71,9 @@ them: click **More info**, then **Run anyway**.
   near, whether music changes bring it out, how long to hover before it opens, installed widgets
   with their permissions and settings, the widgets folder, quit.
 - Tray icon to open settings, hide the island or quit.
-- English and Russian, following the Windows display language or picked in Settings > General.
+- Chinese (Simplified), English, French, German, Italian, Japanese, Korean, Polish, Portuguese
+  (Brazil), Russian, Spanish, Turkish and Ukrainian, following the Windows display language or
+  picked in Settings > General.
   Widgets get the language too and can translate their name and settings.
 
 ## Development
@@ -94,7 +96,7 @@ plain browser at the Vite URL, where the backend is mocked (useful for design wo
 Every text lives in `apps/desktop/src/locales/<code>.json`, one file per language, shared by
 the UI and the Rust core. To add a language:
 
-1. Copy `en.json` to `<code>.json` (a language tag such as `de` or `pt-BR`) and translate the
+1. Copy `en.json` to `<code>.json` (a language tag such as `nl` or `pt-PT`) and translate the
    values; keep the keys and the `{placeholders}`. Set `languageName` to the language's name in
    itself. Plural texts have one key per form (`_one`, `_few`, `_many`, `_other`, as
    [CLDR](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
@@ -103,7 +105,8 @@ the UI and the Rust core. To add a language:
 3. Run `cargo test` in `apps/desktop/src-tauri`: it fails on missing texts and wrong
    placeholders.
 
-Texts left out of a translation are shown in English. How it works: [ADR 0007](docs/adr/0007-languages.md).
+A new text in `en.json` needs its translation in every other file. Texts a language lacks are shown
+in English. How it works: [ADR 0007](docs/adr/0007-languages.md).
 
 ## Layout
 

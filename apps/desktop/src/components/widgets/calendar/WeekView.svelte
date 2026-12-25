@@ -23,7 +23,9 @@
         ...day,
         offset: i - DAYS_BEFORE,
         number: String(zone.fields(day.start).day).padStart(2, '0'),
-        weekday: zone.format(day.start, { weekday: 'short' }, i18n.language),
+        weekday: zone.format(day.start, { weekday: 'short' }, i18n.language).toLocaleUpperCase(i18n.language),
+        // Not the first letter of the name: in Chinese all of them start the same.
+        initial: zone.format(day.start, { weekday: 'narrow' }, i18n.language),
         hasEvents: events.some((event) => overlaps(event, day)),
       };
     }),
@@ -45,7 +47,7 @@
           class:selected={day.offset === offset}
           onclick={() => (offset = day.offset)}
         >
-          <span class="weekday">{day.offset === 0 ? day.weekday.toUpperCase() : day.weekday[0]}</span>
+          <span class="weekday">{day.offset === 0 ? day.weekday : day.initial}</span>
           <span class="number">{day.number}</span>
           <span class="dot" class:on={day.hasEvents}></span>
         </button>

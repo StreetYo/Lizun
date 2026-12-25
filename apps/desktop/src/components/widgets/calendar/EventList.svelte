@@ -52,10 +52,11 @@
 </ul>
 
 <style>
+  /* The column of times is wider only where "All day" is long. */
   ul {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: grid;
+    grid-template-columns: minmax(58px, max-content) 3px minmax(0, 1fr);
+    gap: 2px 8px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -64,9 +65,9 @@
   .event {
     position: relative;
     display: grid;
-    grid-template-columns: 58px 3px 1fr;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
     align-items: center;
-    gap: 8px;
     height: 22px;
     font-size: 13px;
   }
@@ -147,7 +148,7 @@
   }
 
   .more {
-    padding-left: 77px;
+    grid-column: 3;
     font-size: 12px;
     color: var(--text-tertiary);
   }

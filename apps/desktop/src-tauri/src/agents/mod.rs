@@ -365,21 +365,19 @@ mod tests {
 
     #[test]
     fn the_prompt_has_the_address_and_the_key_for_every_agent() {
-        for locale in [include_str!("../../../src/locales/en.json"), include_str!("../../../src/locales/ru.json")] {
-            let texts: serde_json::Value = serde_json::from_str(locale).unwrap();
+        for (code, texts) in crate::i18n::translations() {
             let prompt = texts["agents"]["prompt"].as_str().unwrap();
             // Once for any agent, then for Claude Code (a command and a file) and for Codex.
-            assert_eq!((prompt.matches("{url}").count(), prompt.matches("{key}").count()), (4, 4));
-            assert!(prompt.contains("claude mcp add --transport http --scope user lizun \"{url}\""));
-            assert!(prompt.contains("[mcp_servers.lizun]"));
-            assert!(prompt.contains("\n\n{setup}"));
+            assert_eq!((prompt.matches("{url}").count(), prompt.matches("{key}").count()), (4, 4), "{code}");
+            assert!(prompt.contains("claude mcp add --transport http --scope user lizun \"{url}\""), "{code}");
+            assert!(prompt.contains("[mcp_servers.lizun]"), "{code}");
+            assert!(prompt.contains("\n\n{setup}"), "{code}");
         }
     }
 
     #[test]
     fn the_prompt_has_a_hook_agents_can_copy() {
-        for locale in [include_str!("../../../src/locales/en.json"), include_str!("../../../src/locales/ru.json")] {
-            let texts: serde_json::Value = serde_json::from_str(locale).unwrap();
+        for (code, texts) in crate::i18n::translations() {
             let prompt = texts["agents"]["promptNotices"].as_str().unwrap();
             let line = prompt.lines().find(|line| line.trim_start().starts_with("{ \"type\"")).unwrap();
             let hook: serde_json::Value = serde_json::from_str(line).unwrap();
@@ -389,9 +387,9 @@ mod tests {
             assert_eq!(hook["input"]["folder"], "${cwd}");
             assert_eq!(hook["input"]["session"], "${session_id}");
             for event in ["Stop", "StopFailure", "Notification", "PermissionRequest"] {
-                assert!(prompt.contains(event) && notices::Event::named(event).is_some(), "{event}");
+                assert!(prompt.contains(event) && notices::Event::named(event).is_some(), "{code}: {event}");
             }
-            assert!(prompt.ends_with("\n\n"));
+            assert!(prompt.ends_with("\n\n"), "{code}");
         }
     }
 

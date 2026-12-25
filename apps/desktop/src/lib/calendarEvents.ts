@@ -132,6 +132,15 @@ export function capitalized(text: string): string {
   return text.charAt(0).toLocaleUpperCase(i18n.language) + text.slice(1);
 }
 
+/** Languages where two letters do not tell the weekdays apart: `Pz` is Sunday in Turkish, not `Pzt`. */
+const THREE_LETTER_WEEKDAYS = ['pt', 'tr'];
+
+/** The name of a weekday over a column of dates: `Mo`, `Pzt`. */
+export function columnWeekday(at: number, zone: ZonedTime): string {
+  const letters = THREE_LETTER_WEEKDAYS.includes(i18n.language) ? 3 : 2;
+  return zone.format(at, { weekday: 'short' }, i18n.language).slice(0, letters);
+}
+
 /** The day a week starts on in the interface language, from 1 for Monday to 7 for Sunday. */
 export function firstWeekday(): number {
   const locale = new Intl.Locale(i18n.language) as Intl.Locale & {
